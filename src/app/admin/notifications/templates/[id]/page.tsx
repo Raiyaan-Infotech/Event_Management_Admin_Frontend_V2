@@ -106,6 +106,9 @@ export default function TemplateDetailsPage() {
                                 {tab === 'email' && (
                                     <InfoCard title="Email" rows={[
                                         ['Subject', t.email_subject || '—'],
+                                        ['Sender Name', t.email_sender_name || '—'],
+                                        ['Sender Email', t.email_sender_email || 'no-reply@raiyaaninfotech.com (default)'],
+                                        ['Reply-To Email', t.email_reply_to || '—'],
                                     ]} />
                                 )}
 

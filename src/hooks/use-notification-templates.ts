@@ -31,6 +31,9 @@ export interface NotificationTemplate {
     action_url: string | null;
     channels: NotificationChannel[];
     email_subject: string | null;
+    email_sender_name: string | null;
+    email_sender_email: string | null;
+    email_reply_to: string | null;
     email_preheader: string | null;
     email_heading: string | null;
     email_body: string | null;
@@ -130,6 +133,9 @@ export type NotificationTemplatePayload = {
     channels?: NotificationChannel[];
     is_active?: boolean | number;
     email_subject?: string | null;
+    email_sender_name?: string | null;
+    email_sender_email?: string | null;
+    email_reply_to?: string | null;
     email_preheader?: string | null;
     email_heading?: string | null;
     email_body?: string | null;
@@ -164,11 +170,19 @@ const api = {
         const response = await apiClient.get('/notification-templates/variables');
         return response.data.data?.variables ?? [];
     },
-    getSystemTriggers: async (): Promise<{ triggers: SystemTrigger[]; sections: TriggerSection[] }> => {
+    getSystemTriggers: async (): Promise<{
+        triggers: SystemTrigger[];
+        sections: TriggerSection[];
+        /** Sender Email must end with one of these (verified SES domains). */
+        email_sender_domains: string[];
+        default_sender_email: string | null;
+    }> => {
         const response = await apiClient.get('/notification-templates/system-triggers');
         return {
             triggers: response.data.data?.triggers ?? [],
             sections: response.data.data?.sections ?? [],
+            email_sender_domains: response.data.data?.email_sender_domains ?? [],
+            default_sender_email: response.data.data?.default_sender_email ?? null,
         };
     },
     getCounts: async (): Promise<TemplateCounts> => {

@@ -99,6 +99,9 @@ interface FormState {
     channels: NotificationChannel[];
     push: boolean;
     email_subject: string;
+    email_sender_name: string;
+    email_sender_email: string;
+    email_reply_to: string;
     email_preheader: string;
     email_heading: string;
     email_body: string;
@@ -119,10 +122,19 @@ interface FormState {
     sample_values: Record<string, string>;
 }
 
+/** Mockup "Sender Name" default; the From address itself is the verified SES domain (server side). */
+const DEFAULT_SENDER_NAME = 'EventInvit';
+const SENDER_NAME_MAX = 80;
+const REPLY_TO_MAX = 150;
+/** From address default; the server says which domains SES may send from. */
+const DEFAULT_SENDER_EMAIL = 'no-reply@raiyaaninfotech.com';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const emptyForm = (): FormState => ({
     name: '', description: '', template_type: 'transactional', notification_category_id: '', event_category_id: '', audience: '',
     trigger_key: '', is_active: true, channels: ['email'], push: true,
-    email_subject: '', email_preheader: '', email_heading: '', email_body: '',
+    email_subject: '', email_sender_name: DEFAULT_SENDER_NAME, email_sender_email: DEFAULT_SENDER_EMAIL, email_reply_to: '',
+    email_preheader: '', email_heading: '', email_body: '',
     email_button_label: '', email_button_url: '', email_footer: '',
     whatsapp_template_name: '', whatsapp_category: 'utility', whatsapp_header_type: 'none',
     whatsapp_header_text: '', whatsapp_body: '', whatsapp_footer: '', whatsapp_buttons: [],
@@ -141,6 +153,9 @@ const fromTemplate = (t: NotificationTemplate): FormState => ({
     channels: (t.channels ?? []).filter((c) => c !== 'push'),
     push: (t.channels ?? []).includes('push'),
     email_subject: t.email_subject ?? '',
+    email_sender_name: t.email_sender_name ?? DEFAULT_SENDER_NAME,
+    email_sender_email: t.email_sender_email ?? DEFAULT_SENDER_EMAIL,
+    email_reply_to: t.email_reply_to ?? '',
     email_preheader: t.email_preheader ?? '',
     email_heading: t.email_heading ?? '',
     email_body: t.email_body ?? '',
@@ -290,6 +305,16 @@ export function TemplateWizardContent() {
         }
         if (key === 'email') {
             if (!form.email_subject.trim()) e.email_subject = 'Enter a subject.';
+            if (!form.email_sender_name.trim()) e.email_sender_name = 'Enter the sender name.';
+            const sender = form.email_sender_email.trim().toLowerCase();
+            const domains = catalog?.email_sender_domains ?? [];
+            if (!sender) e.email_sender_email = 'Enter the sender email.';
+            else if (!EMAIL_RE.test(sender)) e.email_sender_email = 'Enter a valid email address.';
+            else if (domains.length && !domains.includes(sender.split('@')[1])) {
+                e.email_sender_email = `Must end with @${domains.join(' or @')} (the verified sending domain).`;
+            }
+            if (!form.email_reply_to.trim()) e.email_reply_to = 'Enter the reply-to email.';
+            else if (!EMAIL_RE.test(form.email_reply_to.trim())) e.email_reply_to = 'Enter a valid email address.';
             if (!stripHtml(form.email_body)) e.email_body = 'Write the email body.';
         }
         if (key === 'whatsapp') {
@@ -360,6 +385,9 @@ export function TemplateWizardContent() {
             is_active: activeOverride ?? form.is_active,
             channels: [...form.channels, ...(has('in_app') ? ['push' as const] : [])],
             email_subject: has('email') ? form.email_subject : null,
+            email_sender_name: has('email') ? form.email_sender_name.trim() : null,
+            email_sender_email: has('email') ? form.email_sender_email.trim().toLowerCase() : null,
+            email_reply_to: has('email') ? form.email_reply_to.trim().toLowerCase() : null,
             email_preheader: null,
             email_heading: null,
             email_body: has('email') ? normalizeSpaces(form.email_body) : null,
@@ -505,6 +533,18 @@ export function TemplateWizardContent() {
                                     <Field label="Email Subject" required error={errors.email_subject} helper={`${form.email_subject.length} / ${SUBJECT_MAX}`}>
                                         <Input {...bind('email', 'email_subject')} value={form.email_subject} onChange={(e) => setField('email_subject', e.target.value.slice(0, SUBJECT_MAX))} placeholder="e.g. Your event date is booked – {{event_date}}" className={cn('h-10', errors.email_subject && 'border-destructive')} />
                                     </Field>
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <Field label="Sender Name" required error={errors.email_sender_name}>
+                                            <Input value={form.email_sender_name} onChange={(e) => setField('email_sender_name', e.target.value.slice(0, SENDER_NAME_MAX))} placeholder="EventInvit" className={cn('h-10', errors.email_sender_name && 'border-destructive')} />
+                                        </Field>
+                                        <Field label="Sender Email" required error={errors.email_sender_email}
+                                            helper={`Emails go out from this address. Must end with @${(catalog?.email_sender_domains?.length ? catalog.email_sender_domains : ['raiyaaninfotech.com']).join(' or @')}.`}>
+                                            <Input type="email" value={form.email_sender_email} onChange={(e) => setField('email_sender_email', e.target.value.slice(0, REPLY_TO_MAX))} placeholder={DEFAULT_SENDER_EMAIL} className={cn('h-10', errors.email_sender_email && 'border-destructive')} />
+                                        </Field>
+                                        <Field label="Reply-To Email" required error={errors.email_reply_to}>
+                                            <Input type="email" value={form.email_reply_to} onChange={(e) => setField('email_reply_to', e.target.value.slice(0, REPLY_TO_MAX))} placeholder="support@raiyaaninfotech.com" className={cn('h-10', errors.email_reply_to && 'border-destructive')} />
+                                        </Field>
+                                    </div>
                                     <Field label="Email Body" required error={errors.email_body}>
                                         <div onFocusCapture={() => { lastFocused.current.email = 'email_body'; }} className={cn(errors.email_body && 'rounded-md ring-1 ring-destructive')}>
                                             <RichTextEditor ref={editorRef} value={form.email_body} onChange={(v: string) => setField('email_body', v)} variant="basic" placeholder="Write the email…" />
@@ -633,6 +673,7 @@ export function TemplateWizardContent() {
                                     {form.channels.includes('email') && (
                                         <ReviewBlock icon={Mail} title="Email" onEdit={() => setStepKey('email')}>
                                             <b>Subject:</b> {form.email_subject || '—'}<br />
+                                            <b>Sender:</b> {form.email_sender_name || '—'} &lt;{form.email_sender_email || '—'}&gt; · <b>Reply-To:</b> {form.email_reply_to || '—'}<br />
                                             {stripHtml(form.email_body).slice(0, 140)}{stripHtml(form.email_body).length > 140 && '…'}
                                         </ReviewBlock>
                                     )}

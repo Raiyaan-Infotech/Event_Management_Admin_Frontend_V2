@@ -127,7 +127,7 @@ const DEFAULT_SENDER_NAME = 'EventInvit';
 const SENDER_NAME_MAX = 80;
 const REPLY_TO_MAX = 150;
 /** From address default; the server says which domains SES may send from. */
-const DEFAULT_SENDER_EMAIL = 'no-reply@raiyaaninfotech.com';
+const DEFAULT_SENDER_EMAIL = 'no-reply@eventinvit.in';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const emptyForm = (): FormState => ({
@@ -538,11 +538,11 @@ export function TemplateWizardContent() {
                                             <Input value={form.email_sender_name} onChange={(e) => setField('email_sender_name', e.target.value.slice(0, SENDER_NAME_MAX))} placeholder="EventInvit" className={cn('h-10', errors.email_sender_name && 'border-destructive')} />
                                         </Field>
                                         <Field label="Sender Email" required error={errors.email_sender_email}
-                                            helper={`Emails go out from this address. Must end with @${(catalog?.email_sender_domains?.length ? catalog.email_sender_domains : ['raiyaaninfotech.com']).join(' or @')}.`}>
+                                            helper={`Emails go out from this address. Must end with @${(catalog?.email_sender_domains?.length ? catalog.email_sender_domains : ['eventinvit.in']).join(' or @')}.`}>
                                             <Input type="email" value={form.email_sender_email} onChange={(e) => setField('email_sender_email', e.target.value.slice(0, REPLY_TO_MAX))} placeholder={DEFAULT_SENDER_EMAIL} className={cn('h-10', errors.email_sender_email && 'border-destructive')} />
                                         </Field>
                                         <Field label="Reply-To Email" required error={errors.email_reply_to}>
-                                            <Input type="email" value={form.email_reply_to} onChange={(e) => setField('email_reply_to', e.target.value.slice(0, REPLY_TO_MAX))} placeholder="support@raiyaaninfotech.com" className={cn('h-10', errors.email_reply_to && 'border-destructive')} />
+                                            <Input type="email" value={form.email_reply_to} onChange={(e) => setField('email_reply_to', e.target.value.slice(0, REPLY_TO_MAX))} placeholder="support@eventinvit.in" className={cn('h-10', errors.email_reply_to && 'border-destructive')} />
                                         </Field>
                                     </div>
                                     <Field label="Email Body" required error={errors.email_body}>

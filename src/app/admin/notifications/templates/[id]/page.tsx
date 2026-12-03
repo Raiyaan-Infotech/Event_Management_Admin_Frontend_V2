@@ -31,7 +31,7 @@ export default function TemplateDetailsPage() {
     const id = Number(params?.id) || undefined;
 
     const { data: t, isLoading } = useNotificationTemplate(id);
-    const { data: catalog } = useSystemTriggers();
+    const { data: catalog } = useSystemTriggers({ summary: true });
     const [tab, setTab] = useState<Tab>('overview');
     const [testOpen, setTestOpen] = useState(false);
 

@@ -85,7 +85,7 @@ export default function NotificationTemplatesPage() {
     const [testId, setTestId] = useState<number | null>(null);
 
     const { data: counts } = useNotificationTemplateCounts();
-    const { data: catalog } = useSystemTriggers();
+    const { data: catalog } = useSystemTriggers({ summary: true });
     const triggerMap = useMemo(() => new Map((catalog?.triggers ?? []).map((t) => [t.key, t])), [catalog]);
 
     const { data, isLoading } = useNotificationTemplates({

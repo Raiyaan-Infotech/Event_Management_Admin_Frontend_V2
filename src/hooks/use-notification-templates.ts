@@ -170,14 +170,15 @@ const api = {
         const response = await apiClient.get('/notification-templates/variables');
         return response.data.data?.variables ?? [];
     },
-    getSystemTriggers: async (): Promise<{
+    getSystemTriggers: async (summary = false): Promise<{
         triggers: SystemTrigger[];
         sections: TriggerSection[];
         /** Sender Email must end with one of these (verified SES domains). */
         email_sender_domains: string[];
         default_sender_email: string | null;
     }> => {
-        const response = await apiClient.get('/notification-templates/system-triggers');
+        // summary: no suggested content (list / detail pages); the create wizard needs it all.
+        const response = await apiClient.get('/notification-templates/system-triggers', summary ? { params: { summary: 1 } } : undefined);
         return {
             triggers: response.data.data?.triggers ?? [],
             sections: response.data.data?.sections ?? [],
@@ -246,10 +247,10 @@ export function useNotificationVariables() {
     });
 }
 
-export function useSystemTriggers() {
+export function useSystemTriggers({ summary = false }: { summary?: boolean } = {}) {
     return useQuery({
-        queryKey: ['notification-templates', 'system-triggers'],
-        queryFn: api.getSystemTriggers,
+        queryKey: ['notification-templates', 'system-triggers', summary ? 'summary' : 'full'],
+        queryFn: () => api.getSystemTriggers(summary),
         staleTime: Infinity,
     });
 }

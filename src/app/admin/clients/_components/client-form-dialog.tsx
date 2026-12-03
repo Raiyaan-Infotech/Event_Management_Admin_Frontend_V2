@@ -19,10 +19,6 @@ import {
     useUpdateWebsiteClient,
     type WebsiteClient,
 } from '@/hooks/use-website-clients';
-import { useSubscriptionPlans } from '@/hooks/use-subscription-plans';
-import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
 
 interface ClientFormDialogProps {
     open: boolean;
@@ -31,7 +27,7 @@ interface ClientFormDialogProps {
     client: WebsiteClient | null;
 }
 
-const EMPTY = { name: '', email: '', dial_code: '+91', mobile: '', password: '', subscription_plan_id: '' };
+const EMPTY = { name: '', email: '', dial_code: '+91', mobile: '', password: '' };
 
 /**
  * Mirrors `assertPasswordValid` in the backend's `websiteClient.service.js`.
@@ -55,9 +51,6 @@ export function ClientFormDialog({ open, onOpenChange, client }: ClientFormDialo
     // A typed-but-malformed password is a different failure from a missing one,
     // so it gets its own inline message rather than the mandatory-fields toast.
     const [passwordHint, setPasswordHint] = useState<string | null>(null);
-    // Only active plans — assigning an inactive one leaves the client
-    // with a portal that refuses to offer them anything.
-    const { data: plans } = useSubscriptionPlans({ limit: 200, is_active: 1 });
 
     const createClient = useCreateWebsiteClient();
     const updateClient = useUpdateWebsiteClient();
@@ -76,7 +69,6 @@ export function ClientFormDialog({ open, onOpenChange, client }: ClientFormDialo
                       name: client.name || '',
                       email: client.email || '',
                       dial_code: client.dial_code || '+91',
-                      subscription_plan_id: client.subscription_plan_id ? String(client.subscription_plan_id) : '',
                       mobile: client.mobile || '',
                       // Never round-trip a hash into an editable field. Blank
                       // means "leave the password alone".
@@ -124,8 +116,7 @@ export function ClientFormDialog({ open, onOpenChange, client }: ClientFormDialo
             email: form.email.trim(),
             dial_code: form.dial_code || '+91',
             mobile: form.mobile || null,
-            // '' is the "No plan" option; the backend normalises it to NULL.
-            subscription_plan_id: form.subscription_plan_id ? Number(form.subscription_plan_id) : null,
+            // No plan here (Jamal, 2026-12-03): plans are chosen per event when booking.
             // Only sent when actually typed — an empty box must not clear or
             // rewrite an existing password.
             ...(form.password ? { password: form.password } : {}),
@@ -198,33 +189,6 @@ export function ClientFormDialog({ open, onOpenChange, client }: ClientFormDialo
                                     placeholder="Enter mobile number"
                                 />
                             </div>
-                        </div>
-
-                        {/* The plan is what the client portal reads to decide what
-                            this client may create: it is scoped to an event
-                            category and grants a specific set of
-                            menus. No plan = they can create nothing. */}
-                        <div>
-                            <Label htmlFor="client-plan">Subscription Plan</Label>
-                            <Select
-                                value={form.subscription_plan_id || 'none'}
-                                onValueChange={(v) => set('subscription_plan_id', v === 'none' ? '' : v)}
-                            >
-                                <SelectTrigger id="client-plan">
-                                    <SelectValue placeholder="No plan" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="none">No plan</SelectItem>
-                                    {(plans?.data ?? []).map((p) => (
-                                        <SelectItem key={p.id} value={String(p.id)}>
-                                            {p.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <p className="mt-1 text-[11px] text-muted-foreground">
-                                Decides which event categories and menus this client can use in their portal.
-                            </p>
                         </div>
 
                         <div>

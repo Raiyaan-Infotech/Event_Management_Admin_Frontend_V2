@@ -58,7 +58,7 @@ export function ThemePhone({ src, size = 240, className }: { src?: string | null
     const pad = Math.max(3, Math.round(size * 0.035));
     return (
         <div
-            className={cn('relative shrink-0 bg-neutral-900 shadow-lg', className)}
+            className={cn('relative h-fit shrink-0 self-start bg-neutral-900 shadow-lg', className)}
             style={{ width: size, padding: pad, borderRadius: radius }}
         >
             <div className="relative aspect-[9/19] w-full overflow-hidden bg-muted" style={{ borderRadius: radius - pad }}>

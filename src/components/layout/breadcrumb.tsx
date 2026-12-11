@@ -90,12 +90,13 @@ export default function Breadcrumb() {
     if (segment === "msg91") return "MSG91";
     if (segment === "whatsapp" && segments[index - 1] === "providers") return "Meta WhatsApp";
     if (segment === "home-screen-templates") return "Home Screen Themes";
-    if (segments[index - 1] === "home-screen-templates" && /^\d+$/.test(segment)) return "View Details";
+    // Theme action pages (/home-screen-templates/:id/...); the numeric id is already dropped.
     if (segment === "replace-screenshot") return "Replace Screenshot";
     if (segment === "set-default") return "Set as Default";
-    if (segment === "events" && segments[index - 2] === "home-screen-templates") return "Assigned Events";
-    if (segment === "status" && segments[index - 2] === "home-screen-templates") return "Change Theme Status";
-    if (segment === "preview" && segments[index - 2] === "home-screen-templates") return "Preview Screenshot";
+    if (segment === "events" && segments[index - 1] === "home-screen-templates") return "Assigned Events";
+    if (segment === "status" && segments[index - 1] === "home-screen-templates") return "Change Theme Status";
+    if (segment === "preview" && segments[index - 1] === "home-screen-templates") return "Preview Screenshot";
+    if (segment === "create" && segments[index - 1] === "home-screen-templates") return "Create / Edit Theme";
     if (segment === "categories" && segments[index - 1] === "home-screen-templates") return "Home Screen Categories";
 
     const translationKey = segmentTranslationMap[segment];
@@ -123,6 +124,8 @@ export default function Breadcrumb() {
       label: getLabel(segment, index),
       href: `/admin/${segments.slice(0, index + 1).join("/")}`,
     })),
+    // Theme View Details (/home-screen-templates/:id) has no word segment of its own.
+    ...(/\/home-screen-templates\/\d+$/.test(pathname) ? [{ label: "View Details", href: pathname }] : []),
   ];
 
   if (pathname === "/admin") {

@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/card';
 import {
     useHomeScreenTemplates, useSetDefaultHomeScreenTemplate, type HomeScreenTemplate,
 } from '@/hooks/use-home-screen-templates';
-import { InfoRow, ThemeCodeChip, ThemePhone, formatDateTime, isDefaultTheme, themeRoutes } from '../../_components/theme-ui';
+import { InfoRow, ThemeCodeChip, ThemePhone, formatDateTime, isActiveTheme, isDefaultTheme, themeRoutes } from '../../_components/theme-ui';
 import { ThemePage } from '../../_components/theme-page';
 
 export default function SetDefaultPage() {
@@ -88,6 +88,9 @@ function SetDefault({ theme: t }: { theme: HomeScreenTemplate }) {
                             <li>Existing events will not be changed.</li>
                             {current ? <li>{current.name} ({current.theme_code}) will no longer be the default.</li> : null}
                             <li>You can change the default theme at any time.</li>
+                            {!already && !isActiveTheme(t) ? (
+                                <li className="font-semibold text-destructive">This theme is inactive. Activate it before setting it as default.</li>
+                            ) : null}
                         </ul>
                     </div>
                 </div>
@@ -95,7 +98,7 @@ function SetDefault({ theme: t }: { theme: HomeScreenTemplate }) {
 
             <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => router.push(themeRoutes.list)}>Cancel</Button>
-                <Button type="button" onClick={() => setDefault.mutate(t.id)} disabled={already || setDefault.isPending || !t.event_category_id}>
+                <Button type="button" onClick={() => setDefault.mutate(t.id)} disabled={already || setDefault.isPending || !t.event_category_id || !isActiveTheme(t)}>
                     <Star className="mr-2 h-4 w-4" />
                     Set as Default
                 </Button>

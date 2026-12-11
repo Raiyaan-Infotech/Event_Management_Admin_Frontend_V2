@@ -358,9 +358,12 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                                         type="button"
                                         role="radio"
                                         aria-checked={form.is_active === v}
+                                        // A default theme must stay active — untick default first.
+                                        disabled={v === 0 && form.is_default}
+                                        title={v === 0 && form.is_default ? 'A default theme cannot be inactive' : undefined}
                                         onClick={() => setField('is_active', v)}
                                         className={cn(
-                                            'flex h-10 flex-1 items-center gap-2.5 rounded-md border px-3 text-sm font-medium',
+                                            'flex h-10 flex-1 items-center gap-2.5 rounded-md border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50',
                                             form.is_active === v ? 'border-primary bg-primary/10 text-primary' : 'border-border',
                                         )}
                                     >
@@ -373,10 +376,18 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                             </div>
                         </div>
                         <label className="flex items-start gap-2.5 sm:col-span-2">
-                            <Checkbox checked={form.is_default} onCheckedChange={(v) => setField('is_default', v === true)} className="mt-0.5" />
+                            <Checkbox
+                                checked={form.is_default}
+                                onCheckedChange={(v) => {
+                                    setField('is_default', v === true);
+                                    // The default theme is always active.
+                                    if (v === true) setField('is_active', 1);
+                                }}
+                                className="mt-0.5"
+                            />
                             <span className="text-sm">
                                 Set as Default Theme for this Event Category
-                                <span className="block text-xs text-muted-foreground">New events of this category get this theme when the organizer picks none. Only one default per category.</span>
+                                <span className="block text-xs text-muted-foreground">New events of this category get this theme when the organizer picks none. Only one default per category, and it is always active.</span>
                             </span>
                         </label>
                         <label className="flex items-start gap-2.5 sm:col-span-2">

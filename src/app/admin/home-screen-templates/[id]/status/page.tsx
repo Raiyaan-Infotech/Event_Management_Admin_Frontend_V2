@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { useUpdateHomeScreenTemplateStatus, type HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
-import { InfoRow, StatusPill, ThemePhone, isActiveTheme, themeRoutes } from '../../_components/theme-ui';
+import { InfoRow, StatusPill, ThemePhone, isActiveTheme, isDefaultTheme, themeRoutes } from '../../_components/theme-ui';
 import { ThemePage } from '../../_components/theme-page';
 
 export default function ThemeStatusPage() {
@@ -21,8 +21,11 @@ export default function ThemeStatusPage() {
 function StatusChange({ theme: t }: { theme: HomeScreenTemplate }) {
     const router = useRouter();
     const active = isActiveTheme(t);
-    // Pre-select the change (an active theme → Deactivate).
-    const [target, setTarget] = useState<boolean>(!active);
+    // The category's default theme must stay active (the server refuses it too):
+    // set another theme as default first.
+    const lockedOn = active && isDefaultTheme(t);
+    // Pre-select the change (an active theme → Deactivate), unless it is locked.
+    const [target, setTarget] = useState<boolean>(lockedOn ? true : !active);
     const update = useUpdateHomeScreenTemplateStatus(() => router.push(themeRoutes.list));
     const used = t.assigned_events ?? 0;
 
@@ -59,13 +62,14 @@ function StatusChange({ theme: t }: { theme: HomeScreenTemplate }) {
                         {options.map((o) => {
                             const on = target === o.value;
                             const isCurrent = active === o.value;
+                            const blocked = lockedOn && o.value === false;
                             return (
                                 <button
                                     key={o.title}
                                     type="button"
                                     role="radio"
                                     aria-checked={on}
-                                    disabled={isCurrent}
+                                    disabled={isCurrent || blocked}
                                     onClick={() => setTarget(o.value)}
                                     className={cn(
                                         'flex w-full items-start gap-3 rounded-lg border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50',
@@ -77,7 +81,9 @@ function StatusChange({ theme: t }: { theme: HomeScreenTemplate }) {
                                     </span>
                                     <span>
                                         <span className="block text-sm font-bold">{o.title}{isCurrent ? ' (current)' : ''}</span>
-                                        <span className="block text-xs text-muted-foreground">{o.text}</span>
+                                        <span className="block text-xs text-muted-foreground">
+                                            {blocked ? 'This is the default theme for its category. Set another theme as default first.' : o.text}
+                                        </span>
                                     </span>
                                 </button>
                             );

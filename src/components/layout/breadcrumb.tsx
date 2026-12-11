@@ -89,7 +89,13 @@ export default function Breadcrumb() {
     if (segment === "providers" && segments[index - 1] === "communication") return "Provider Management";
     if (segment === "msg91") return "MSG91";
     if (segment === "whatsapp" && segments[index - 1] === "providers") return "Meta WhatsApp";
-    if (segment === "home-screen-templates") return "Home Screen Templates";
+    if (segment === "home-screen-templates") return "Home Screen Themes";
+    if (segments[index - 1] === "home-screen-templates" && /^\d+$/.test(segment)) return "View Details";
+    if (segment === "replace-screenshot") return "Replace Screenshot";
+    if (segment === "set-default") return "Set as Default";
+    if (segment === "events" && segments[index - 2] === "home-screen-templates") return "Assigned Events";
+    if (segment === "status" && segments[index - 2] === "home-screen-templates") return "Change Theme Status";
+    if (segment === "preview" && segments[index - 2] === "home-screen-templates") return "Preview Screenshot";
     if (segment === "categories" && segments[index - 1] === "home-screen-templates") return "Home Screen Categories";
 
     const translationKey = segmentTranslationMap[segment];

@@ -3,8 +3,9 @@ import { apiClient, isApprovalRequired } from '@/lib/api-client';
 import { toast } from '@/lib/toast';
 
 /**
- * Home Screen Templates — the mobile app's event home screen design per event
- * category (Template → Home Screen Templates).
+ * Home Screen Themes (Mobile App → Home Screen Themes, 2026-12-11; was "Home Screen
+ * Templates"). A theme = Theme ID (THM-001, the id the mobile app codes the design
+ * by) + name, event category, screenshot, display order, status, default flag.
  *
  * Backend: `/api/v1/home-screen-templates` (homeScreenTemplate.service.js).
  */
@@ -28,7 +29,15 @@ export interface TemplateColor {
 
 export interface HomeScreenTemplate {
     id: number;
+    /** "THM-001". */
+    theme_code: string | null;
     name: string;
+    is_default: number;
+    show_to_organizer: number;
+    /** Events using this theme (list + detail). */
+    assigned_events?: number;
+    /** Distinct organizers of those events (detail only). */
+    organizers?: number;
     description: string | null;
     event_category_id: number | null;
     home_screen_category_id: number | null;
@@ -54,21 +63,46 @@ export interface HomeScreenTemplateStats {
     total: number;
     active: number;
     inactive: number;
+    default: number;
+    assigned_events: number;
 }
 
-export type HomeScreenTemplatePayload = {
+export type HomeScreenTemplatePayload = Partial<{
+    theme_code: string;
     name: string;
-    description: string;
+    description: string | null;
     event_category_id: number;
-    home_screen_category_id: number;
     image_url: string;
-    image_name?: string | null;
-    image_size?: number | null;
-    color_count: number;
-    colors: { key: string; hex: string }[];
-    notes?: string | null;
-    is_active?: number;
-};
+    image_name: string | null;
+    image_size: number | null;
+    sort_order: number;
+    is_active: number;
+    is_default: number;
+    show_to_organizer: number;
+}>;
+
+export interface AssignedEvent {
+    id: number;
+    name: string;
+    start_date: string | null;
+    end_date: string | null;
+    venue_name: string | null;
+    venue_landmark: string | null;
+    cover_image: string | null;
+    created_at: string;
+    derived_status: 'live' | 'upcoming' | 'past' | 'draft' | 'cancelled';
+    status_label: string;
+    client?: { id: number; name: string } | null;
+    category?: { id: number; name: string } | null;
+}
+
+export interface AssignedEventsResult {
+    theme: { id: number; theme_code: string | null; name: string; image_url: string | null; eventCategory?: { id: number; name: string } | null };
+    stats: { assigned: number; live: number; upcoming: number; past: number };
+    organizers: { id: number; name: string }[];
+    data: AssignedEvent[];
+    pagination: { page: number; limit: number; totalItems: number; totalPages: number };
+}
 
 interface Paginated<T> {
     data: T[];
@@ -88,7 +122,7 @@ const api = {
     },
     getStats: async (): Promise<HomeScreenTemplateStats> => {
         const response = await apiClient.get(`${PATH}/stats`);
-        return response.data.data?.stats ?? { total: 0, active: 0, inactive: 0 };
+        return response.data.data?.stats ?? { total: 0, active: 0, inactive: 0, default: 0, assigned_events: 0 };
     },
     getById: async (id: number | string): Promise<HomeScreenTemplate> => {
         const response = await apiClient.get(`${PATH}/${id}`);
@@ -109,6 +143,14 @@ const api = {
     remove: async (id: number): Promise<void> => {
         await apiClient.delete(`${PATH}/${id}`);
     },
+    setDefault: async (id: number): Promise<HomeScreenTemplate> => {
+        const response = await apiClient.patch(`${PATH}/${id}/default`);
+        return response.data.data?.homeScreenTemplate ?? response.data.data;
+    },
+    assignedEvents: async (id: number | string, params?: Record<string, unknown>): Promise<AssignedEventsResult> => {
+        const response = await apiClient.get(`${PATH}/${id}/events`, { params });
+        return response.data.data;
+    },
 };
 
 function onError(queryClient: ReturnType<typeof useQueryClient>, verb: string) {
@@ -117,7 +159,7 @@ function onError(queryClient: ReturnType<typeof useQueryClient>, verb: string) {
             queryClient.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
             return;
         }
-        toast.error(error?.response?.data?.message || `Failed to ${verb} template`);
+        toast.error(error?.response?.data?.message || `Failed to ${verb} theme`);
     };
 }
 
@@ -144,7 +186,7 @@ export function useCreateHomeScreenTemplate(onSuccess?: (row: HomeScreenTemplate
         mutationFn: api.create,
         onSuccess: (row) => {
             queryClient.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
-            toast.success('Template created successfully');
+            toast.success('Theme created successfully');
             onSuccess?.(row);
         },
         onError: onError(queryClient, 'create'),
@@ -157,29 +199,55 @@ export function useUpdateHomeScreenTemplate(onSuccess?: (row: HomeScreenTemplate
         mutationFn: api.update,
         onSuccess: (row) => {
             queryClient.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
-            toast.success('Template updated successfully');
+            toast.success('Theme updated successfully');
             onSuccess?.(row);
         },
         onError: onError(queryClient, 'update'),
     });
 }
 
-export function useUpdateHomeScreenTemplateStatus() {
+export function useUpdateHomeScreenTemplateStatus(onSuccess?: () => void) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: api.updateStatus,
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY, refetchType: 'all' }),
+        onSuccess: (_row, vars) => {
+            queryClient.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
+            toast.success(vars.is_active ? 'Theme activated' : 'Theme deactivated');
+            onSuccess?.();
+        },
         onError: onError(queryClient, 'update'),
     });
 }
 
-export function useDeleteHomeScreenTemplate() {
+export function useSetDefaultHomeScreenTemplate(onSuccess?: () => void) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: api.setDefault,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
+            toast.success('Default theme updated');
+            onSuccess?.();
+        },
+        onError: onError(queryClient, 'update'),
+    });
+}
+
+export function useThemeAssignedEvents(id: number | string | undefined, params?: Record<string, unknown>) {
+    return useQuery({
+        queryKey: [...KEY, 'events', id, params ?? {}],
+        queryFn: () => api.assignedEvents(id!, params),
+        enabled: !!id,
+    });
+}
+
+export function useDeleteHomeScreenTemplate(onDeleted?: () => void) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: api.remove,
         onSuccess: () => {
+            onDeleted?.();
             queryClient.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
-            toast.success('Template deleted successfully');
+            toast.success('Theme deleted successfully');
         },
         onError: onError(queryClient, 'delete'),
     });

@@ -1,21 +1,29 @@
 'use client';
 
 /**
- * Add / Edit Home Screen Template — Jamal's "Add New Home Screen Template"
- * layout (form left, live phone preview right) in the admin's own theme.
+ * Create / Edit Home Screen Theme (designs 01 Create + 02 Theme Edit, 2026-12-11).
  *
- * Seeded from `initial` once (the edit page remounts this with a `key`), never
- * from an effect.
+ * Create: Theme Information + Theme Display & Settings on the left, the Theme
+ * Screenshot upload with its phone preview on the right.
+ * Edit: the Theme ID is locked (events and the app refer to it); the screenshot
+ * section shows the current one and an optional replacement; the right side is
+ * the live Theme Preview.
+ *
+ * Seeded from `initial` once (the edit page remounts this with a `key`).
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/lib/toast';
-import { UploadCloud, X, Pipette, Save, Loader2 } from 'lucide-react';
+import {
+    UploadCloud, Upload, Save, Loader2, Info, Layers, Settings, Smartphone, Trash2, CheckCircle2,
+    ArrowLeft, Eye, Image as ImageIcon, FileText, Pencil,
+} from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
 import { PageLoader } from '@/components/common/page-loader';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -25,72 +33,69 @@ import {
 import { cn } from '@/lib/utils';
 import { mediaApi } from '@/hooks/use-media';
 import { useEventCategories } from '@/hooks/use-menu-management';
-import { useHomeScreenCategories } from '@/hooks/use-home-screen-categories';
 import {
-    COLOR_ROLES,
-    normaliseHex,
     useCreateHomeScreenTemplate,
+    useHomeScreenTemplates,
     useUpdateHomeScreenTemplate,
     type HomeScreenTemplate,
-    type TemplateColor,
 } from '@/hooks/use-home-screen-templates';
-import { HomeScreenPreview } from './home-screen-preview';
-import { extractColors } from './extract-colors';
+import { ThemePhone, formatSize, themeRoutes } from './theme-ui';
 
-const LIST = '/admin/home-screen-templates';
-const ACCEPT = ['image/png', 'image/jpeg'];
-const MAX_BYTES = 2 * 1024 * 1024;
-const DESC_MAX = 300;
-const NOTES_MAX = 200;
-
-/** Neutral starting palette — the admin picks or extracts the real one. */
-const DEFAULT_HEX: Record<string, string> = {
-    primary: '#4F46E5',
-    secondary: '#E0E7FF',
-    accent: '#F59E0B',
-    background: '#FFFFFF',
-    text: '#1F2937',
-};
+const ACCEPT = ['image/png', 'image/jpeg', 'image/webp'];
+const MAX_BYTES = 5 * 1024 * 1024;
+const DESC_MAX = 250;
+const CODE_RE = /^THM-\d{3,6}$/;
 
 type FormState = {
+    theme_code: string;
     name: string;
-    description: string;
     event_category_id: string;
-    home_screen_category_id: string;
+    description: string;
+    sort_order: string;
+    is_active: 1 | 0;
+    is_default: boolean;
+    show_to_organizer: boolean;
     image_url: string;
     image_name: string;
     image_size: number | null;
-    color_count: number;
-    /** One entry per role, always all five — color_count decides how many are used. */
-    hex: Record<string, string>;
-    notes: string;
 };
 
-const fromInitial = (row?: HomeScreenTemplate | null): FormState => {
-    const hex = { ...DEFAULT_HEX };
-    (row?.colors ?? []).forEach((c) => { if (c?.key && c.hex) hex[c.key] = c.hex; });
-    return {
-        name: row?.name ?? '',
-        description: row?.description ?? '',
-        event_category_id: row?.event_category_id ? String(row.event_category_id) : '',
-        home_screen_category_id: row?.home_screen_category_id ? String(row.home_screen_category_id) : '',
-        image_url: row?.image_url ?? '',
-        image_name: row?.image_name ?? '',
-        image_size: row?.image_size ?? null,
-        color_count: row?.color_count ?? 4,
-        hex,
-        notes: row?.notes ?? '',
-    };
+const fromInitial = (row?: HomeScreenTemplate | null): FormState => ({
+    theme_code: row?.theme_code ?? '',
+    name: row?.name ?? '',
+    event_category_id: row?.event_category_id ? String(row.event_category_id) : '',
+    description: row?.description ?? '',
+    sort_order: String(row?.sort_order ?? 1),
+    is_active: row ? (Number(row.is_active) === 0 ? 0 : 1) : 1,
+    is_default: Number(row?.is_default) === 1,
+    show_to_organizer: row ? Number(row.show_to_organizer) === 1 : true,
+    image_url: row?.image_url ?? '',
+    image_name: row?.image_name ?? '',
+    image_size: row?.image_size ?? null,
+});
+
+/** The next free Theme ID after the highest one listed ("THM-010" -> "THM-011"). */
+const nextCode = (code?: string | null) => {
+    const m = /^THM-(\d+)$/.exec(code || '');
+    return `THM-${String((m ? Number(m[1]) : 0) + 1).padStart(3, '0')}`;
 };
 
-const formatSize = (bytes: number | null) =>
-    !bytes ? '' : bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
-
-function StepLabel({ n, children, htmlFor, required }: { n: number; children: React.ReactNode; htmlFor?: string; required?: boolean }) {
+function FieldLabel({ children, htmlFor, required, hint }: { children: React.ReactNode; htmlFor?: string; required?: boolean; hint?: string }) {
     return (
-        <Label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold">
-            {n}. {children} {required ? <span className="text-destructive">*</span> : null}
+        <Label htmlFor={htmlFor} className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
+            {children}
+            {required ? <span className="text-destructive">*</span> : null}
+            {hint ? <span title={hint} className="text-muted-foreground"><Info className="h-3.5 w-3.5" /></span> : null}
         </Label>
+    );
+}
+
+function SectionTitle({ icon: Icon, children }: { icon: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
+    return (
+        <h2 className="flex items-center gap-2.5 rounded-lg bg-primary/5 px-4 py-2.5 text-base font-bold text-primary">
+            <Icon className="h-5 w-5" />
+            {children}
+        </h2>
     );
 }
 
@@ -101,18 +106,20 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
     const [form, setForm] = useState<FormState>(() => fromInitial(initial));
     const [errors, setErrors] = useState<Record<string, boolean>>({});
     const [uploading, setUploading] = useState(false);
-    const [extracting, setExtracting] = useState(false);
     const [dragging, setDragging] = useState(false);
-    /** The local copy of the file just picked — the only image the canvas may read. */
     const [localUrl, setLocalUrl] = useState<string | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
 
     useEffect(() => () => { if (localUrl) URL.revokeObjectURL(localUrl); }, [localUrl]);
 
     const { data: eventCategories } = useEventCategories({ limit: 200, is_active: 1 });
-    const { data: styles, isLoading: stylesLoading } = useHomeScreenCategories({ limit: 200, is_active: 1 });
+    // Create: suggest the next Theme ID after the highest one in use.
+    const { data: lastCode } = useHomeScreenTemplates(isEdit ? undefined : { limit: 1, sort_by: 'theme_code', sort_order: 'DESC' });
+    const suggested = !isEdit && lastCode ? nextCode(lastCode.data[0]?.theme_code) : '';
+    const [codeTouched, setCodeTouched] = useState(false);
+    const themeCode = isEdit || codeTouched ? form.theme_code : (form.theme_code || suggested);
 
-    const backToList = () => router.push(LIST);
+    const backToList = () => router.push(themeRoutes.list);
     const createTpl = useCreateHomeScreenTemplate(backToList);
     const updateTpl = useUpdateHomeScreenTemplate(backToList);
     const busy = createTpl.isPending || updateTpl.isPending;
@@ -122,30 +129,22 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
         setErrors((prev) => ({ ...prev, [key]: false }));
     };
 
-    const activeRoles = COLOR_ROLES.slice(0, form.color_count);
-    const previewColors: TemplateColor[] = activeRoles.map((r) => ({
-        key: r.key,
-        label: r.label,
-        hex: normaliseHex(form.hex[r.key]) ?? DEFAULT_HEX[r.key],
-    }));
-    const categoryName = (eventCategories?.data ?? []).find((c) => String(c.id) === form.event_category_id)?.name;
-
     const handleFile = async (file: File) => {
         if (!ACCEPT.includes(file.type)) {
-            toast.error('Please choose a PNG or JPG image.');
+            toast.error('Please choose a PNG, JPG or WebP image.');
             return;
         }
         if (file.size > MAX_BYTES) {
-            toast.error('The image must be 2MB or smaller.');
+            toast.error('The screenshot must be 5 MB or smaller.');
             return;
         }
         setUploading(true);
         try {
-            const result = await mediaApi.upload(file, 'home-screen-templates');
+            const result = await mediaApi.upload(file, 'home-screen-themes');
             setLocalUrl(URL.createObjectURL(file));
             setForm((prev) => ({ ...prev, image_url: result.url, image_name: file.name, image_size: file.size }));
             setErrors((prev) => ({ ...prev, image_url: false }));
-            toast.success('Image uploaded');
+            toast.success('Screenshot uploaded');
         } catch (error: any) {
             toast.error(error?.response?.data?.message || error?.message || 'Upload failed');
         } finally {
@@ -156,348 +155,295 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
 
     const removeImage = () => {
         setLocalUrl(null);
-        setForm((prev) => ({ ...prev, image_url: '', image_name: '', image_size: null }));
-    };
-
-    const extract = async () => {
-        const src = localUrl || form.image_url;
-        if (!src) {
-            toast.error('Please upload the home screen image first.');
-            return;
-        }
-        setExtracting(true);
-        try {
-            const hexes = await extractColors(src);
-            setForm((prev) => {
-                const hex = { ...prev.hex };
-                COLOR_ROLES.forEach((r, i) => { if (hexes[i]) hex[r.key] = hexes[i]; });
-                return { ...prev, hex };
-            });
-            toast.success('Colours extracted from the image');
-        } catch {
-            toast.error(
-                localUrl
-                    ? 'Could not read colours from this image.'
-                    : 'Colours can be extracted from a newly uploaded image. Upload the image again to extract.',
-            );
-        } finally {
-            setExtracting(false);
-        }
+        setForm((prev) => ({
+            ...prev,
+            image_url: isEdit ? initial?.image_url ?? '' : '',
+            image_name: isEdit ? initial?.image_name ?? '' : '',
+            image_size: isEdit ? initial?.image_size ?? null : null,
+        }));
     };
 
     const save = () => {
-        const badColor = activeRoles.some((r) => !normaliseHex(form.hex[r.key]));
+        const code = themeCode.trim().toUpperCase();
         const next: Record<string, boolean> = {
+            theme_code: !isEdit && !CODE_RE.test(code),
             name: !form.name.trim(),
-            description: !form.description.trim(),
             event_category_id: !form.event_category_id,
-            home_screen_category_id: !form.home_screen_category_id,
+            sort_order: form.sort_order === '' || Number(form.sort_order) < 0,
             image_url: !form.image_url,
         };
-        activeRoles.forEach((r) => { next[`hex_${r.key}`] = !normaliseHex(form.hex[r.key]); });
         setErrors(next);
-        if (Object.entries(next).some(([k, v]) => v && !k.startsWith('hex_'))) {
+        if (next.theme_code && code) {
+            toast.error('Theme ID must look like THM-001.');
+            return;
+        }
+        if (Object.values(next).some(Boolean)) {
             toast.error('Please fill all mandatory fields.');
             return;
         }
-        if (badColor) {
-            toast.error('Please enter valid colours (e.g. #4F46E5).');
-            return;
-        }
         const payload = {
+            ...(isEdit ? {} : { theme_code: code }),
             name: form.name.trim(),
-            description: form.description.trim(),
             event_category_id: Number(form.event_category_id),
-            home_screen_category_id: Number(form.home_screen_category_id),
+            description: form.description.trim() || null,
+            sort_order: Number(form.sort_order) || 0,
+            is_active: form.is_active,
+            is_default: form.is_default ? 1 : 0,
+            show_to_organizer: form.show_to_organizer ? 1 : 0,
             image_url: form.image_url,
             image_name: form.image_name || null,
             image_size: form.image_size,
-            color_count: form.color_count,
-            colors: activeRoles.map((r) => ({ key: r.key, hex: normaliseHex(form.hex[r.key])! })),
-            notes: form.notes.trim() || null,
         };
         if (isEdit && initial) updateTpl.mutate({ id: initial.id, data: payload });
         else createTpl.mutate(payload);
     };
 
+    const previewSrc = localUrl || form.image_url || null;
+    const fileRow = form.image_url ? (
+        <div className="flex items-center gap-3 rounded-lg border border-border p-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={previewSrc ?? ''} alt="" className="h-10 w-8 shrink-0 rounded object-cover object-top" />
+            <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium" title={form.image_name}>{form.image_name || 'Theme screenshot'}</p>
+                <p className="text-xs text-muted-foreground">{formatSize(form.image_size)}</p>
+            </div>
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
+            {(!isEdit || localUrl) ? (
+                <button type="button" onClick={removeImage} aria-label="Remove screenshot" className="rounded p-1 text-destructive hover:bg-destructive/10">
+                    <Trash2 className="h-4 w-4" />
+                </button>
+            ) : null}
+        </div>
+    ) : null;
+
+    const hiddenInput = (
+        <input
+            ref={fileInput}
+            type="file"
+            accept={ACCEPT.join(',')}
+            className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
+        />
+    );
+
+    const dropZone = (
+        <div
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) handleFile(f); }}
+            className={cn(
+                'flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-6 text-center',
+                dragging ? 'border-primary bg-primary/5' : 'border-primary/40',
+            )}
+        >
+            {uploading ? <Loader2 className="h-9 w-9 animate-spin text-primary" /> : <UploadCloud className="h-9 w-9 text-primary" />}
+            <p className="text-sm font-medium">Drag & drop a new screenshot here</p>
+            <p className="text-xs text-muted-foreground">or</p>
+            <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileInput.current?.click()}>
+                <Upload className="mr-2 h-4 w-4" />
+                Choose File
+            </Button>
+            <p className="text-xs text-muted-foreground">PNG, JPG or WebP | Recommended: 1080 × 1920 (9:16)</p>
+            <p className="text-xs text-muted-foreground">Max file size: 5 MB</p>
+        </div>
+    );
+
     return (
         <>
             <PageLoader open={busy} />
             <PageHeader
-                title={isEdit ? 'Edit Home Screen Template' : 'Add New Home Screen Template'}
-                description="Create a mobile app home screen template for different event categories."
+                icon={isEdit ? <Pencil className="h-5 w-5" /> : undefined}
+                title={isEdit ? 'Edit Home Screen Theme' : 'Create Home Screen Theme'}
+                description={
+                    isEdit
+                        ? 'Update the theme details, category mapping and screenshot for the mobile app home screen.'
+                        : 'Add a new mobile app home screen theme by mapping a Theme ID, event category and uploading the theme screenshot.'
+                }
             />
+            {hiddenInput}
 
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-                {/* ── form ─────────────────────────────────────────────── */}
-                <Card className="min-w-0 p-5">
-                    <h2 className="text-base font-bold">Template Information</h2>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                <Card className="min-w-0 space-y-5 p-4">
+                    <SectionTitle icon={isEdit ? FileText : Layers}>Theme Information</SectionTitle>
 
-                    <div className="mt-4 space-y-5">
-                        {/* 1 */}
-                        <div>
-                            <StepLabel n={1} htmlFor="tpl-name" required>Template Name</StepLabel>
+                    <div className="grid grid-cols-1 gap-4 px-1 sm:grid-cols-2">
+                        <div className="min-w-0">
+                            <FieldLabel htmlFor="theme-code" required hint="The Theme ID registered in the mobile app. It cannot be changed after the theme is created.">Theme ID</FieldLabel>
                             <Input
-                                id="tpl-name"
+                                id="theme-code"
+                                value={themeCode}
+                                disabled={isEdit}
+                                maxLength={10}
+                                onChange={(e) => { setCodeTouched(true); setField('theme_code', e.target.value.toUpperCase()); }}
+                                placeholder="THM-001"
+                                className={cn('font-medium', errors.theme_code && 'border-destructive')}
+                            />
+                            {!isEdit ? <p className="mt-1 text-xs text-muted-foreground">Must match the Theme ID registered in the Flutter app.</p> : null}
+                        </div>
+                        <div className="min-w-0">
+                            <FieldLabel htmlFor="theme-name" required>Theme Name</FieldLabel>
+                            <Input
+                                id="theme-name"
                                 value={form.name}
                                 maxLength={150}
                                 onChange={(e) => setField('name', e.target.value)}
-                                placeholder="Enter template name (e.g. Royal Wedding, Modern Wedding)"
+                                placeholder="e.g. Royal Wedding Elegant"
                                 className={errors.name ? 'border-destructive' : ''}
                             />
                         </div>
-
-                        {/* 2 */}
-                        <div>
-                            <StepLabel n={2} htmlFor="tpl-desc" required>Description</StepLabel>
+                        <div className="min-w-0 sm:col-span-2 lg:col-span-1">
+                            <FieldLabel required>Event Category</FieldLabel>
+                            <Select value={form.event_category_id} onValueChange={(v) => setField('event_category_id', v)}>
+                                <SelectTrigger className={errors.event_category_id ? 'border-destructive' : ''}>
+                                    <SelectValue placeholder="Select event category" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {(eventCategories?.data ?? []).map((c) => (
+                                        <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="min-w-0 sm:col-span-2">
+                            <FieldLabel htmlFor="theme-desc">Description {isEdit ? null : <span className="font-normal text-muted-foreground">(Optional)</span>}</FieldLabel>
                             <Textarea
-                                id="tpl-desc"
+                                id="theme-desc"
                                 rows={3}
                                 value={form.description}
                                 maxLength={DESC_MAX}
                                 onChange={(e) => setField('description', e.target.value)}
-                                placeholder="Describe this template, key features and best use cases..."
-                                className={cn('resize-none', errors.description && 'border-destructive')}
-                            />
-                            <p className="mt-1 text-right text-xs text-muted-foreground">
-                                {form.description.length}/{DESC_MAX}
-                            </p>
-                        </div>
-
-                        {/* 3 + 4 */}
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="min-w-0">
-                                <StepLabel n={3} required>Event Category</StepLabel>
-                                <Select value={form.event_category_id} onValueChange={(v) => setField('event_category_id', v)}>
-                                    <SelectTrigger className={errors.event_category_id ? 'border-destructive' : ''}>
-                                        <SelectValue placeholder="Select event category" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {(eventCategories?.data ?? []).map((c) => (
-                                            <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="min-w-0">
-                                <StepLabel n={4} required>Template Style</StepLabel>
-                                <Select value={form.home_screen_category_id} onValueChange={(v) => setField('home_screen_category_id', v)}>
-                                    <SelectTrigger className={errors.home_screen_category_id ? 'border-destructive' : ''}>
-                                        <SelectValue placeholder="Select template style" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {(styles?.data ?? []).map((c) => (
-                                            <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                {!stylesLoading && (styles?.data ?? []).length === 0 ? (
-                                    <p className="mt-1 text-[11px] text-muted-foreground">
-                                        No styles yet —{' '}
-                                        <button
-                                            type="button"
-                                            className="font-semibold text-primary hover:underline"
-                                            onClick={() => router.push('/admin/home-screen-templates/categories')}
-                                        >
-                                            add one in Template → Home Screen Categories
-                                        </button>
-                                    </p>
-                                ) : null}
-                            </div>
-                        </div>
-
-                        {/* 5 */}
-                        <div>
-                            <StepLabel n={5} required>Upload Home Screen Image</StepLabel>
-                            <div
-                                onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-                                onDragLeave={() => setDragging(false)}
-                                onDrop={(e) => {
-                                    e.preventDefault();
-                                    setDragging(false);
-                                    const file = e.dataTransfer.files?.[0];
-                                    if (file) handleFile(file);
-                                }}
-                                className={cn(
-                                    'flex flex-col gap-4 rounded-lg border-2 border-dashed p-4 sm:flex-row sm:items-center',
-                                    dragging ? 'border-primary bg-primary/5' : 'border-border',
-                                    errors.image_url && 'border-destructive',
-                                )}
-                            >
-                                <input
-                                    ref={fileInput}
-                                    type="file"
-                                    accept={ACCEPT.join(',')}
-                                    className="hidden"
-                                    onChange={(e) => {
-                                        const file = e.target.files?.[0];
-                                        if (file) handleFile(file);
-                                    }}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => fileInput.current?.click()}
-                                    disabled={uploading}
-                                    className="flex min-w-0 flex-1 flex-col items-center gap-1 py-3 text-center"
-                                >
-                                    {uploading ? (
-                                        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-                                    ) : (
-                                        <UploadCloud className="h-7 w-7 text-primary" />
-                                    )}
-                                    <span className="text-sm font-medium text-primary">
-                                        {uploading ? 'Uploading...' : 'Drag & drop your image here, or click to upload'}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground">Recommended size: 1080 × 1920 px (9:16 ratio)</span>
-                                    <span className="text-xs text-muted-foreground">Formats: PNG, JPG (Max 2MB)</span>
-                                </button>
-
-                                {form.image_url ? (
-                                    <div className="relative mx-auto flex w-[120px] shrink-0 flex-col items-center gap-1 rounded-lg border border-border bg-muted/30 p-2">
-                                        <button
-                                            type="button"
-                                            onClick={removeImage}
-                                            aria-label="Remove image"
-                                            className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background shadow-sm hover:bg-muted"
-                                        >
-                                            <X className="h-3.5 w-3.5" />
-                                        </button>
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={localUrl || form.image_url} alt="" className="aspect-[9/16] w-14 rounded object-cover" />
-                                        <span className="w-full break-all text-center text-[10px] leading-tight line-clamp-2" title={form.image_name}>
-                                            {form.image_name || 'Uploaded image'}
-                                        </span>
-                                        {form.image_size ? (
-                                            <span className="text-[10px] text-muted-foreground">{formatSize(form.image_size)}</span>
-                                        ) : null}
-                                    </div>
-                                ) : null}
-                            </div>
-                        </div>
-
-                        {/* 6 */}
-                        <div>
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                    <StepLabel n={6} required>Choose Color Palette</StepLabel>
-                                    <p className="-mt-1 text-xs text-muted-foreground">
-                                        Select how many colors are used in this design, then define each color.
-                                    </p>
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={extract}
-                                    disabled={extracting || !form.image_url}
-                                    className="h-8 gap-1.5 text-xs"
-                                >
-                                    {extracting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Pipette className="h-3.5 w-3.5" />}
-                                    Extract colors from uploaded image
-                                </Button>
-                            </div>
-
-                            <p className="mt-3 text-sm font-medium">Color Count</p>
-                            <div className="mt-1.5 flex flex-wrap gap-2">
-                                {[2, 3, 4, 5].map((n) => (
-                                    <Button
-                                        key={n}
-                                        type="button"
-                                        size="sm"
-                                        variant={form.color_count === n ? 'default' : 'outline'}
-                                        onClick={() => setField('color_count', n)}
-                                        className="h-8 min-w-[84px] text-xs"
-                                    >
-                                        {n} Colors
-                                    </Button>
-                                ))}
-                            </div>
-
-                            <p className="mt-3 text-sm font-medium">Define Colors</p>
-                            <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-4">
-                                {activeRoles.map((r) => {
-                                    const value = form.hex[r.key] ?? '';
-                                    const valid = normaliseHex(value);
-                                    return (
-                                        <div key={r.key} className="min-w-0 rounded-lg border border-border p-2.5">
-                                            <p className="text-xs font-medium">{r.label}</p>
-                                            <div className="mt-1.5 flex items-center gap-2">
-                                                <label
-                                                    className="relative h-8 w-8 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border"
-                                                    style={{ backgroundColor: valid ?? '#FFFFFF' }}
-                                                    title="Pick a colour"
-                                                >
-                                                    <input
-                                                        type="color"
-                                                        value={valid ?? '#FFFFFF'}
-                                                        onChange={(e) =>
-                                                            setForm((prev) => ({ ...prev, hex: { ...prev.hex, [r.key]: e.target.value.toUpperCase() } }))
-                                                        }
-                                                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                                                    />
-                                                </label>
-                                                <Input
-                                                    value={value}
-                                                    maxLength={7}
-                                                    onChange={(e) => {
-                                                        const v = e.target.value;
-                                                        setForm((prev) => ({ ...prev, hex: { ...prev.hex, [r.key]: v } }));
-                                                        setErrors((prev) => ({ ...prev, [`hex_${r.key}`]: false }));
-                                                    }}
-                                                    onBlur={() => {
-                                                        const n = normaliseHex(value);
-                                                        if (n) setForm((prev) => ({ ...prev, hex: { ...prev.hex, [r.key]: n } }));
-                                                    }}
-                                                    className={cn('h-8 min-w-0 font-mono text-xs uppercase', errors[`hex_${r.key}`] && 'border-destructive')}
-                                                />
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-
-                        {/* 7 */}
-                        <div>
-                            <Label htmlFor="tpl-notes" className="mb-1.5 block text-sm font-semibold">
-                                7. Notes <span className="font-normal text-muted-foreground">(Optional)</span>
-                            </Label>
-                            <Textarea
-                                id="tpl-notes"
-                                rows={2}
-                                value={form.notes}
-                                maxLength={NOTES_MAX}
-                                onChange={(e) => setField('notes', e.target.value)}
-                                placeholder="Add any additional information about this template..."
+                                placeholder="A short description organizers see when choosing a theme..."
                                 className="resize-none"
                             />
-                            <p className="mt-1 text-right text-xs text-muted-foreground">{form.notes.length}/{NOTES_MAX}</p>
+                            <p className="mt-1 text-right text-xs text-muted-foreground">{form.description.length} / {DESC_MAX}</p>
                         </div>
+                    </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-                            <Button type="button" variant="outline" onClick={backToList}>Cancel</Button>
-                            <Button type="button" onClick={save} disabled={busy || uploading}>
-                                <Save className="mr-2 h-4 w-4" />
-                                {isEdit ? 'Update Template' : 'Create Template'}
+                    {isEdit ? (
+                        <>
+                            <SectionTitle icon={ImageIcon}>Theme Screenshot</SectionTitle>
+                            <div className="grid grid-cols-1 gap-4 px-1 md:grid-cols-[180px_minmax(0,1fr)]">
+                                <div className="flex flex-col items-center gap-2">
+                                    <p className="text-sm font-semibold">Current Screenshot</p>
+                                    <ThemePhone src={initial?.image_url} size={130} />
+                                </div>
+                                <div className="min-w-0 space-y-3">
+                                    <p className="text-sm font-semibold">Replace Screenshot <span className="font-normal text-muted-foreground">(Optional)</span></p>
+                                    {dropZone}
+                                    {localUrl ? fileRow : null}
+                                </div>
+                            </div>
+                        </>
+                    ) : null}
+
+                    <SectionTitle icon={Settings}>Theme Display & Settings</SectionTitle>
+                    <div className="grid grid-cols-1 gap-4 px-1 sm:grid-cols-2">
+                        <div className="min-w-0">
+                            <FieldLabel htmlFor="theme-order" required>Display Order</FieldLabel>
+                            <Input
+                                id="theme-order"
+                                type="number"
+                                min={0}
+                                value={form.sort_order}
+                                onChange={(e) => setField('sort_order', e.target.value)}
+                                className={errors.sort_order ? 'border-destructive' : ''}
+                            />
+                        </div>
+                        <div className="min-w-0">
+                            <FieldLabel required>Theme Status</FieldLabel>
+                            <div className="flex gap-3" role="radiogroup" aria-label="Theme Status">
+                                {([[1, 'Active'], [0, 'Inactive']] as const).map(([v, label]) => (
+                                    <button
+                                        key={label}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={form.is_active === v}
+                                        onClick={() => setField('is_active', v)}
+                                        className={cn(
+                                            'flex h-10 flex-1 items-center gap-2.5 rounded-md border px-3 text-sm font-medium',
+                                            form.is_active === v ? 'border-primary bg-primary/10 text-primary' : 'border-border',
+                                        )}
+                                    >
+                                        <span className={cn('flex h-4 w-4 items-center justify-center rounded-full border-2', form.is_active === v ? 'border-primary' : 'border-muted-foreground/50')}>
+                                            {form.is_active === v ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
+                                        </span>
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <label className="flex items-start gap-2.5 sm:col-span-2">
+                            <Checkbox checked={form.is_default} onCheckedChange={(v) => setField('is_default', v === true)} className="mt-0.5" />
+                            <span className="text-sm">
+                                Set as Default Theme for this Event Category
+                                <span className="block text-xs text-muted-foreground">New events of this category get this theme when the organizer picks none. Only one default per category.</span>
+                            </span>
+                        </label>
+                        <label className="flex items-start gap-2.5 sm:col-span-2">
+                            <Checkbox checked={form.show_to_organizer} onCheckedChange={(v) => setField('show_to_organizer', v === true)} className="mt-0.5" />
+                            <span className="text-sm">
+                                Show in Organizer Theme Selection
+                                <span className="block text-xs text-muted-foreground">If disabled, this theme will be hidden from the Organizer portal.</span>
+                            </span>
+                        </label>
+                    </div>
+                </Card>
+
+                <Card className="min-w-0 self-start p-4 xl:sticky xl:top-4">
+                    {isEdit ? (
+                        <>
+                            <SectionTitle icon={Eye}>Theme Preview</SectionTitle>
+                            <div className="mt-5 flex justify-center pb-2">
+                                <ThemePhone src={previewSrc} size={240} />
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <SectionTitle icon={Smartphone}>Theme Screenshot <span className="text-destructive">*</span></SectionTitle>
+                            <div className="mt-5 flex justify-center">
+                                {previewSrc ? (
+                                    <ThemePhone src={previewSrc} size={230} />
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => fileInput.current?.click()}
+                                        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                                        onDragLeave={() => setDragging(false)}
+                                        onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) handleFile(f); }}
+                                        className={cn(
+                                            'flex aspect-[9/19] w-[230px] flex-col items-center justify-center gap-2 rounded-[32px] border-2 border-dashed text-center',
+                                            dragging ? 'border-primary bg-primary/5' : errors.image_url ? 'border-destructive' : 'border-border',
+                                        )}
+                                    >
+                                        {uploading ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : <UploadCloud className="h-8 w-8 text-primary" />}
+                                        <span className="px-4 text-sm text-muted-foreground">Drag & drop the theme screenshot here</span>
+                                    </button>
+                                )}
+                            </div>
+                            <Button type="button" variant="outline" className="mt-4 w-full" disabled={uploading} onClick={() => fileInput.current?.click()}>
+                                {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                {form.image_url ? 'Change Screenshot' : 'Upload Screenshot'}
                             </Button>
-                        </div>
-                    </div>
+                            <p className="mt-2 text-center text-xs text-muted-foreground">PNG, JPG or WebP | Recommended: 1080 × 1920 (9:16)</p>
+                            <p className="text-center text-xs text-muted-foreground">Maximum size: 5 MB</p>
+                            <div className="mt-3">{fileRow}</div>
+                        </>
+                    )}
                 </Card>
+            </div>
 
-                {/* ── live preview ─────────────────────────────────────── */}
-                <Card className="min-w-0 self-start p-5 xl:sticky xl:top-4">
-                    <h2 className="text-base font-bold">Live Preview</h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                        See how your template will look on the mobile app home screen.
-                    </p>
-                    <div className="mt-5 rounded-xl bg-muted/40 py-6">
-                        <HomeScreenPreview
-                            imageUrl={localUrl || form.image_url || null}
-                            colors={previewColors}
-                            categoryName={categoryName}
-                        />
-                    </div>
-                </Card>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+                <Button type="button" variant="outline" onClick={backToList}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to Themes List
+                </Button>
+                <div className="flex gap-2">
+                    <Button type="button" variant="outline" onClick={backToList}>Cancel</Button>
+                    <Button type="button" onClick={save} disabled={busy || uploading}>
+                        <Save className="mr-2 h-4 w-4" />
+                        {isEdit ? 'Update Theme' : 'Save Theme'}
+                    </Button>
+                </div>
             </div>
         </>
     );

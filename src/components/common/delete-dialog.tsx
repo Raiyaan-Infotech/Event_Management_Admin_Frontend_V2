@@ -18,6 +18,8 @@ interface DeleteDialogProps {
     description?: string;
     isDeleting?: boolean;
     confirmText?: string;
+    /** Keeps Delete disabled (e.g. the row is still in use and the description says why). */
+    confirmDisabled?: boolean;
 }
 
 // Same as the Client Portal's DeletePopup: small centred popup — title, one line, Cancel + red Delete.
@@ -29,6 +31,7 @@ export function DeleteDialog({
     description,
     confirmText,
     isDeleting = false,
+    confirmDisabled = false,
 }: DeleteDialogProps) {
     const { t } = useTranslation();
 
@@ -47,7 +50,7 @@ export function DeleteDialog({
                     <AlertDialogAction
                         className={buttonVariants({ variant: "destructive" })}
                         onClick={onConfirm}
-                        disabled={isDeleting}
+                        disabled={isDeleting || confirmDisabled}
                     >
                         {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                         {isDeleting ? t("common.deleting", "Deleting...") : (confirmText || t("common.delete", "Delete"))}

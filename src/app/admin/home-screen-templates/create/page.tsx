@@ -19,9 +19,9 @@ function Content() {
     if (!data) {
         return (
             <Card className="p-8 text-center">
-                <p className="text-sm text-muted-foreground">This template no longer exists.</p>
+                <p className="text-sm text-muted-foreground">This theme no longer exists.</p>
                 <Button variant="outline" className="mt-4" onClick={() => router.push('/admin/home-screen-templates')}>
-                    Back to Home Screen Templates
+                    Back to Home Screen Themes
                 </Button>
             </Card>
         );

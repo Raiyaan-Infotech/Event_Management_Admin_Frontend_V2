@@ -206,18 +206,26 @@ const menuItems: MenuItem[] = [
     ],
   },
   {
-    // Mobile app home screen designs per event category (2026-10-30).
-    labelKey: "Template",
+    // Mobile app home screen themes per event category (2026-10-30; renamed
+    // "Template -> Home Screen Templates" to "Mobile App -> Home Screen Themes" 2026-12-11).
+    labelKey: "Mobile App",
     icon: Smartphone,
     children: [
       {
-        labelKey: "Home Screen Templates",
+        labelKey: "Home Screen Themes",
         href: "/admin/home-screen-templates",
         icon: Smartphone,
         permission: "home_screen_templates.view",
       },
+    ],
+  },
+  {
+    // Home Screen Categories keep their own "Template" group, as before (2026-12-11).
+    labelKey: "Template",
+    icon: Smartphone,
+    children: [
       {
-        // The style master those templates are grouped by (2026-10-31).
+        // The style master (2026-10-31).
         labelKey: "Home Screen Categories",
         href: "/admin/home-screen-templates/categories",
         icon: Folder,

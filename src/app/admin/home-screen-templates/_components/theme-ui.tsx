@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-    Eye, Pencil, Smartphone, ImageUp, Star, CalendarDays, Power, Trash2, MoreVertical, ImageOff,
+    Eye, Pencil, Smartphone, ImageUp, Star, CalendarDays, Power, Trash2, MoreVertical, ImageOff, Layers,
 } from 'lucide-react';
 import { DeleteDialog } from '@/components/common/delete-dialog';
 import {
@@ -33,6 +33,8 @@ export const themeRoutes = {
 };
 
 export const isActiveTheme = (t: Pick<HomeScreenTemplate, 'is_active'>) => Number(t.is_active) === 1;
+export const isMultiTheme = (t: Pick<HomeScreenTemplate, 'screen_type'>) => t.screen_type === 'multi';
+
 export const isDefaultTheme = (t: Pick<HomeScreenTemplate, 'is_default'>) => Number(t.is_default) === 1;
 
 export const formatDateTime = (value?: string | null) => {
@@ -107,6 +109,48 @@ export function DefaultPill() {
     );
 }
 
+/** Single Day / Multi Day (with its number of day designs). */
+export function ThemeTypePill({ theme, className }: { theme: Pick<HomeScreenTemplate, 'screen_type' | 'day_images'>; className?: string }) {
+    const multi = isMultiTheme(theme);
+    return (
+        <span
+            className={cn(
+                'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                multi ? 'bg-violet-500/10 text-violet-600' : 'bg-sky-500/10 text-sky-600',
+                className,
+            )}
+        >
+            {multi ? <Layers className="h-3 w-3" /> : <Smartphone className="h-3 w-3" />}
+            {multi ? `Multi Day · ${theme.day_images?.length ?? 0} days` : 'Single Day'}
+        </span>
+    );
+}
+
+/** The Multi Day screenshots in a row of small phones, Day 1..N. */
+export function DayScreens({ days, size = 84, active, onPick }: {
+    days: { day: number; image_url: string }[];
+    size?: number;
+    active?: number;
+    onPick?: (day: number) => void;
+}) {
+    return (
+        <div className="flex flex-wrap gap-3">
+            {days.map((d) => (
+                <button
+                    key={d.day}
+                    type="button"
+                    onClick={() => onPick?.(d.day)}
+                    disabled={!onPick}
+                    className={cn('flex flex-col items-center gap-1.5 rounded-lg p-1 disabled:cursor-default', active === d.day && 'bg-primary/10 ring-2 ring-primary')}
+                >
+                    <ThemePhone src={d.image_url} size={size} />
+                    <span className={cn('text-xs font-semibold', active === d.day ? 'text-primary' : 'text-muted-foreground')}>Day {d.day}</span>
+                </button>
+            ))}
+        </div>
+    );
+}
+
 export function ThemeCodeChip({ code, className }: { code?: string | null; className?: string }) {
     return (
         <span className={cn('inline-flex whitespace-nowrap rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary', className)}>
@@ -178,7 +222,8 @@ export function ThemeActionsMenu({
         { icon: Eye, label: 'View Details', href: themeRoutes.view(theme.id) },
         { icon: Pencil, label: 'Edit Theme', href: themeRoutes.edit(theme.id) },
         { icon: Smartphone, label: 'Preview Screenshot', href: themeRoutes.preview(theme.id) },
-        { icon: ImageUp, label: 'Replace Screenshot', href: themeRoutes.replace(theme.id) },
+        // A Multi Day theme's screenshots are one per day — replaced on the Edit page.
+        { icon: ImageUp, label: isMultiTheme(theme) ? 'Replace Day Screenshots' : 'Replace Screenshot', href: isMultiTheme(theme) ? themeRoutes.edit(theme.id) : themeRoutes.replace(theme.id) },
         { icon: Star, label: 'Set as Default', href: themeRoutes.setDefault(theme.id) },
         { icon: CalendarDays, label: 'View Assigned Events', href: themeRoutes.events(theme.id) },
         { icon: Power, label: active ? 'Deactivate' : 'Activate', href: themeRoutes.status(theme.id) },

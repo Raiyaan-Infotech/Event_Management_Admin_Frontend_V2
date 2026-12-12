@@ -9,6 +9,11 @@
  * section shows the current one and an optional replacement; the right side is
  * the live Theme Preview.
  *
+ * Theme Type (Jamal, 2026-12-12): Single Day = one screenshot, as before. Multi Day =
+ * one screenshot per event day, Day 1 to Day 7 (a multi-day event is at most 7 days),
+ * uploaded in order with no gap; Day 1 is the theme's main screenshot everywhere.
+ * The type is locked while events use the theme.
+ *
  * Seeded from `initial` once (the edit page remounts this with a `key`).
  */
 
@@ -17,7 +22,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import {
     UploadCloud, Upload, Save, Loader2, Info, Layers, Settings, Smartphone, Trash2, CheckCircle2,
-    ArrowLeft, Eye, Image as ImageIcon, FileText, Pencil,
+    ArrowLeft, Eye, Image as ImageIcon, FileText, Pencil, Plus, RefreshCw,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
 import { PageLoader } from '@/components/common/page-loader';
@@ -37,7 +42,10 @@ import {
     useCreateHomeScreenTemplate,
     useHomeScreenTemplates,
     useUpdateHomeScreenTemplate,
+    MAX_THEME_DAYS,
     type HomeScreenTemplate,
+    type ThemeDayImage,
+    type ThemeScreenType,
 } from '@/hooks/use-home-screen-templates';
 import { ThemePhone, formatSize, themeRoutes } from './theme-ui';
 
@@ -48,6 +56,9 @@ const CODE_RE = /^THM-\d{3,6}$/;
 
 type FormState = {
     theme_code: string;
+    screen_type: ThemeScreenType;
+    /** Multi Day: Day 1..N, in order, no gap. */
+    day_images: ThemeDayImage[];
     name: string;
     event_category_id: string;
     description: string;
@@ -62,6 +73,8 @@ type FormState = {
 
 const fromInitial = (row?: HomeScreenTemplate | null): FormState => ({
     theme_code: row?.theme_code ?? '',
+    screen_type: row?.screen_type === 'multi' ? 'multi' : 'single',
+    day_images: row?.screen_type === 'multi' ? [...(row.day_images ?? [])].sort((a, b) => a.day - b.day) : [],
     name: row?.name ?? '',
     event_category_id: row?.event_category_id ? String(row.event_category_id) : '',
     description: row?.description ?? '',
@@ -109,6 +122,13 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
     const [dragging, setDragging] = useState(false);
     const [localUrl, setLocalUrl] = useState<string | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
+    // Multi Day: which day the picker uploads into, and which day the big phone shows.
+    const dayInput = useRef<HTMLInputElement>(null);
+    const [uploadDay, setUploadDay] = useState<number | null>(null);
+    const [shownDay, setShownDay] = useState(1);
+    const isMulti = form.screen_type === 'multi';
+    // The type is fixed while events use the theme (server refuses it too).
+    const typeLocked = isEdit && (initial?.assigned_events ?? 0) > 0;
 
     useEffect(() => () => { if (localUrl) URL.revokeObjectURL(localUrl); }, [localUrl]);
 
@@ -129,15 +149,57 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
         setErrors((prev) => ({ ...prev, [key]: false }));
     };
 
-    const handleFile = async (file: File) => {
+    const checkFile = (file: File) => {
         if (!ACCEPT.includes(file.type)) {
             toast.error('Please choose a PNG, JPG or WebP image.');
-            return;
+            return false;
         }
         if (file.size > MAX_BYTES) {
             toast.error('The screenshot must be 5 MB or smaller.');
-            return;
+            return false;
         }
+        return true;
+    };
+
+    /** Multi Day: upload into Day `day` (replace it, or add the next day). */
+    const handleDayFile = async (file: File, day: number) => {
+        if (!checkFile(file)) return;
+        setUploading(true);
+        try {
+            const result = await mediaApi.upload(file, 'home-screen-themes');
+            const entry: ThemeDayImage = { day, image_url: result.url, image_name: file.name, image_size: file.size };
+            setForm((prev) => ({
+                ...prev,
+                day_images: [...prev.day_images.filter((d) => d.day !== day), entry].sort((a, b) => a.day - b.day),
+            }));
+            setErrors((prev) => ({ ...prev, day_images: false }));
+            setShownDay(day);
+            toast.success(`Day ${day} screenshot uploaded`);
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || error?.message || 'Upload failed');
+        } finally {
+            setUploading(false);
+            setUploadDay(null);
+            if (dayInput.current) dayInput.current.value = '';
+        }
+    };
+
+    const pickDayFile = (day: number) => {
+        setUploadDay(day);
+        dayInput.current?.click();
+    };
+
+    /** Only the LAST day can be removed, so the days never have a gap. */
+    const removeLastDay = () => {
+        setForm((prev) => {
+            const next = prev.day_images.slice(0, -1);
+            setShownDay((d) => Math.min(d, Math.max(1, next.length)));
+            return { ...prev, day_images: next };
+        });
+    };
+
+    const handleFile = async (file: File) => {
+        if (!checkFile(file)) return;
         setUploading(true);
         try {
             const result = await mediaApi.upload(file, 'home-screen-themes');
@@ -170,11 +232,16 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
             name: !form.name.trim(),
             event_category_id: !form.event_category_id,
             sort_order: form.sort_order === '' || Number(form.sort_order) < 0,
-            image_url: !form.image_url,
+            image_url: !isMulti && !form.image_url,
+            day_images: isMulti && form.day_images.length < 2,
         };
         setErrors(next);
         if (next.theme_code && code) {
             toast.error('Theme ID must look like THM-001.');
+            return;
+        }
+        if (next.day_images && Object.entries(next).every(([k, v]) => k === 'day_images' || !v)) {
+            toast.error('A Multi Day theme needs at least the Day 1 and Day 2 screenshots.');
             return;
         }
         if (Object.values(next).some(Boolean)) {
@@ -190,9 +257,11 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
             is_active: form.is_active,
             is_default: form.is_default ? 1 : 0,
             show_to_organizer: form.show_to_organizer ? 1 : 0,
-            image_url: form.image_url,
-            image_name: form.image_name || null,
-            image_size: form.image_size,
+            screen_type: form.screen_type,
+            // Multi Day: the server makes Day 1 the main screenshot.
+            ...(isMulti
+                ? { day_images: form.day_images }
+                : { day_images: null, image_url: form.image_url, image_name: form.image_name || null, image_size: form.image_size }),
         };
         if (isEdit && initial) updateTpl.mutate({ id: initial.id, data: payload });
         else createTpl.mutate(payload);
@@ -224,6 +293,101 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
             className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
         />
+    );
+
+    const hiddenDayInput = (
+        <input
+            ref={dayInput}
+            type="file"
+            accept={ACCEPT.join(',')}
+            className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f && uploadDay) handleDayFile(f, uploadDay); }}
+        />
+    );
+
+    // Multi Day: the screenshot the big phone shows, and the next day that can be added.
+    const shownImage = form.day_images.find((d) => d.day === shownDay) ?? form.day_images[0] ?? null;
+    const nextDay = form.day_images.length + 1;
+    const dayPanel = (
+        <>
+            <SectionTitle icon={Layers}>Day Screenshots <span className="text-destructive">*</span></SectionTitle>
+            <p className="mt-2 px-1 text-xs text-muted-foreground">
+                One home screen per event day, Day 1 to Day {MAX_THEME_DAYS}. Upload them in order — at least Day 1 and Day 2.
+                Organizers see the Day 1 screenshot on the theme card; a 3-day event uses Days 1–3.
+            </p>
+            <div className="mt-4 flex justify-center">
+                {shownImage ? (
+                    <div className="flex flex-col items-center gap-2">
+                        <ThemePhone src={shownImage.image_url} size={210} />
+                        <span className="rounded-full bg-primary/10 px-3 py-0.5 text-xs font-semibold text-primary">Day {shownImage.day} of {form.day_images.length}</span>
+                    </div>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => pickDayFile(1)}
+                        className={cn(
+                            'flex aspect-[9/19] w-[210px] flex-col items-center justify-center gap-2 rounded-[30px] border-2 border-dashed text-center',
+                            errors.day_images ? 'border-destructive' : 'border-border',
+                        )}
+                    >
+                        {uploading ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : <UploadCloud className="h-8 w-8 text-primary" />}
+                        <span className="px-4 text-sm text-muted-foreground">Upload the Day 1 screenshot</span>
+                    </button>
+                )}
+            </div>
+            <div className="mt-4 grid grid-cols-4 gap-2">
+                {Array.from({ length: MAX_THEME_DAYS }, (_, i) => i + 1).map((day) => {
+                    const img = form.day_images.find((d) => d.day === day);
+                    const canAdd = day === nextDay;
+                    const isLast = !!img && day === form.day_images.length;
+                    const loadingHere = uploading && uploadDay === day;
+                    return (
+                        <div key={day} className="flex min-w-0 flex-col items-center gap-1">
+                            {img ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setShownDay(day)}
+                                    aria-label={`Show Day ${day}`}
+                                    className={cn('relative w-full overflow-hidden rounded-md border-2', shownDay === day ? 'border-primary' : 'border-border')}
+                                >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={img.image_url} alt="" className="aspect-[9/16] w-full object-cover object-top" />
+                                    {loadingHere ? <span className="absolute inset-0 flex items-center justify-center bg-background/70"><Loader2 className="h-4 w-4 animate-spin text-primary" /></span> : null}
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    disabled={!canAdd || uploading}
+                                    onClick={() => pickDayFile(day)}
+                                    title={canAdd ? `Upload Day ${day}` : `Upload Day ${nextDay} first`}
+                                    className={cn(
+                                        'flex aspect-[9/16] w-full items-center justify-center rounded-md border-2 border-dashed disabled:cursor-not-allowed disabled:opacity-40',
+                                        canAdd && errors.day_images ? 'border-destructive' : canAdd ? 'border-primary/60 text-primary hover:bg-primary/5' : 'border-border text-muted-foreground',
+                                    )}
+                                >
+                                    {loadingHere ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                                </button>
+                            )}
+                            <span className={cn('text-[11px] font-semibold', img ? 'text-foreground' : 'text-muted-foreground')}>Day {day}</span>
+                            {img ? (
+                                <div className="flex gap-1">
+                                    <button type="button" disabled={uploading} onClick={() => pickDayFile(day)} aria-label={`Replace Day ${day}`} title={`Replace Day ${day}`} className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+                                        <RefreshCw className="h-3.5 w-3.5" />
+                                    </button>
+                                    {isLast ? (
+                                        <button type="button" disabled={uploading} onClick={removeLastDay} aria-label={`Remove Day ${day}`} title={`Remove Day ${day}`} className="rounded p-0.5 text-destructive hover:bg-destructive/10">
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                    ) : null}
+                                </div>
+                            ) : null}
+                        </div>
+                    );
+                })}
+            </div>
+            <p className="mt-3 text-center text-xs text-muted-foreground">PNG, JPG or WebP | 1080 × 1920 (9:16) | Max 5 MB each</p>
+            <p className="text-center text-xs font-medium text-muted-foreground">{form.day_images.length} of {MAX_THEME_DAYS} days uploaded</p>
+        </>
     );
 
     const dropZone = (
@@ -261,6 +425,7 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                 }
             />
             {hiddenInput}
+            {hiddenDayInput}
 
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
                 <Card className="min-w-0 space-y-5 p-4">
@@ -317,9 +482,45 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                             />
                             <p className="mt-1 text-right text-xs text-muted-foreground">{form.description.length} / {DESC_MAX}</p>
                         </div>
+                        <div className="min-w-0 sm:col-span-2">
+                            <FieldLabel required hint="Single Day: one home screen for the whole event. Multi Day: a different home screen for each event day (up to 7 days).">Theme Type</FieldLabel>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Theme Type">
+                                {([
+                                    ['single', 'Single Day', 'One home screen for the entire event.', Smartphone],
+                                    ['multi', 'Multi Day', `A separate home screen for each event day (up to ${MAX_THEME_DAYS} days).`, Layers],
+                                ] as const).map(([v, label, hint, Icon]) => {
+                                    const on = form.screen_type === v;
+                                    return (
+                                        <button
+                                            key={v}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={on}
+                                            disabled={typeLocked && !on}
+                                            onClick={() => { setField('screen_type', v); setErrors((prev) => ({ ...prev, image_url: false, day_images: false })); }}
+                                            className={cn(
+                                                'flex items-start gap-3 rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-50',
+                                                on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50',
+                                            )}
+                                        >
+                                            <span className={cn('mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2', on ? 'border-primary' : 'border-muted-foreground/50')}>
+                                                {on ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
+                                            </span>
+                                            <span className="min-w-0">
+                                                <span className={cn('flex items-center gap-1.5 text-sm font-semibold', on && 'text-primary')}><Icon className="h-4 w-4" />{label}</span>
+                                                <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span>
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            {typeLocked ? (
+                                <p className="mt-1.5 text-xs text-muted-foreground">The theme type cannot be changed while events use this theme.</p>
+                            ) : null}
+                        </div>
                     </div>
 
-                    {isEdit ? (
+                    {isEdit && !isMulti ? (
                         <>
                             <SectionTitle icon={ImageIcon}>Theme Screenshot</SectionTitle>
                             <div className="grid grid-cols-1 gap-4 px-1 md:grid-cols-[180px_minmax(0,1fr)]">
@@ -401,7 +602,7 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                 </Card>
 
                 <Card className="min-w-0 self-start p-4 xl:sticky xl:top-4">
-                    {isEdit ? (
+                    {isMulti ? dayPanel : isEdit ? (
                         <>
                             <SectionTitle icon={Eye}>Theme Preview</SectionTitle>
                             <div className="mt-5 flex justify-center pb-2">

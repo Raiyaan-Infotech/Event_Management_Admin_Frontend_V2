@@ -4,14 +4,14 @@
 
 import { useRouter } from 'next/navigation';
 import {
-    Pencil, CalendarDays, Users, Download, Hash, Type, Layers, ListOrdered, CircleCheck, Star, Clock, History,
+    Pencil, CalendarDays, Users, Download, Hash, Type, Layers, ListOrdered, CircleCheck, Star, Clock, History, Smartphone,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
-    DefaultPill, InfoRow, StatusPill, ThemeCodeChip, ThemePhone,
-    formatDateTime, formatSize, isActiveTheme, isDefaultTheme, themeRoutes, useImageSize,
+    DayScreens, DefaultPill, InfoRow, StatusPill, ThemeCodeChip, ThemePhone, ThemeTypePill,
+    formatDateTime, formatSize, isActiveTheme, isDefaultTheme, isMultiTheme, themeRoutes, useImageSize,
 } from '../_components/theme-ui';
 import { BackToThemes, ThemePage } from '../_components/theme-page';
 import type { HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
@@ -54,6 +54,7 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                         <div className="mt-3 flex flex-wrap gap-2">
                             <StatusPill active={isActiveTheme(t)} pending={Number(t.is_active) === 2} />
                             {isDefaultTheme(t) ? <DefaultPill /> : null}
+                            <ThemeTypePill theme={t} />
                             {t.eventCategory ? (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                                     <Layers className="h-3 w-3" />
@@ -73,6 +74,9 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                             <p className="py-2 text-sm font-bold">Theme Information</p>
                             <InfoRow icon={Hash} label="Theme ID">{t.theme_code ?? '—'}</InfoRow>
                             <InfoRow icon={Type} label="Theme Name">{t.name}</InfoRow>
+                            <InfoRow icon={Smartphone} label="Theme Type">
+                                {isMultiTheme(t) ? `Multi Day (${t.day_images.length} day screenshots)` : 'Single Day'}
+                            </InfoRow>
                             <InfoRow icon={Layers} label="Event Category">{t.eventCategory?.name ?? '—'}</InfoRow>
                             <InfoRow icon={ListOrdered} label="Display Order">{t.sort_order}</InfoRow>
                             <InfoRow icon={CircleCheck} label="Status"><StatusPill active={isActiveTheme(t)} pending={Number(t.is_active) === 2} /></InfoRow>
@@ -87,6 +91,13 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                 </Card>
 
                 <div className="min-w-0 space-y-4">
+                    {isMultiTheme(t) ? (
+                        <Card className="p-4">
+                            <p className="rounded-lg bg-primary/5 px-3 py-2 text-base font-bold">Day Screenshots</p>
+                            <p className="mt-2 text-xs text-muted-foreground">An event uses as many days as it runs (a 3-day event shows Days 1–3).</p>
+                            <div className="mt-3"><DayScreens days={t.day_images} size={72} /></div>
+                        </Card>
+                    ) : null}
                     <Card className="p-4">
                         <p className="rounded-lg bg-primary/5 px-3 py-2 text-base font-bold">Usage Summary</p>
                         <div className="mt-3 grid grid-cols-2 gap-3">

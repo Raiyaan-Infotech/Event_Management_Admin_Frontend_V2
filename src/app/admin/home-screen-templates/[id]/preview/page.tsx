@@ -5,6 +5,7 @@
  * screenshot, so the arrows move to the previous / next theme in display order.
  */
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Layers, CircleCheck, Star, CalendarDays, Clock, Pencil, Smartphone } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
@@ -12,12 +13,12 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { useHomeScreenTemplates, type HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
 import {
-    InfoRow, StatusPill, ThemeCodeChip, ThemePhone, formatDateTime, isActiveTheme, isDefaultTheme, themeRoutes,
+    InfoRow, StatusPill, ThemeCodeChip, ThemePhone, ThemeTypePill, formatDateTime, isActiveTheme, isDefaultTheme, isMultiTheme, themeRoutes,
 } from '../../_components/theme-ui';
 import { BackToThemes, ThemePage } from '../../_components/theme-page';
 
 export default function ThemePreviewPage() {
-    return <ThemePage>{(t) => <Preview theme={t} />}</ThemePage>;
+    return <ThemePage>{(t) => <Preview key={t.id} theme={t} />}</ThemePage>;
 }
 
 function Preview({ theme: t }: { theme: HomeScreenTemplate }) {
@@ -27,6 +28,10 @@ function Preview({ theme: t }: { theme: HomeScreenTemplate }) {
     const index = all.findIndex((x) => x.id === t.id);
     const prev = index > 0 ? all[index - 1] : null;
     const next = index >= 0 && index < all.length - 1 ? all[index + 1] : null;
+    // Multi Day: the day the phone shows (Day 1 first). The page remounts per theme.
+    const [day, setDay] = useState(1);
+    const multi = isMultiTheme(t);
+    const shown = multi ? (t.day_images.find((d) => d.day === day)?.image_url ?? t.image_url) : t.image_url;
 
     const Arrow = ({ to, dir }: { to: HomeScreenTemplate | null; dir: 'prev' | 'next' }) => (
         <button
@@ -52,9 +57,25 @@ function Preview({ theme: t }: { theme: HomeScreenTemplate }) {
                 <div className="flex flex-col items-center lg:border-r lg:border-border">
                     <div className="flex items-center gap-6 sm:gap-12">
                         <Arrow to={prev} dir="prev" />
-                        <ThemePhone src={t.image_url} size={300} />
+                        <ThemePhone key={`${t.id}-${day}`} src={shown} size={300} />
                         <Arrow to={next} dir="next" />
                     </div>
+                    {multi ? (
+                        <div className="mt-4 flex flex-wrap justify-center gap-1.5" role="tablist" aria-label="Event day">
+                            {t.day_images.map((d) => (
+                                <button
+                                    key={d.day}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={day === d.day}
+                                    onClick={() => setDay(d.day)}
+                                    className={cn('rounded-full px-3 py-1 text-xs font-semibold', day === d.day ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/70')}
+                                >
+                                    Day {d.day}
+                                </button>
+                            ))}
+                        </div>
+                    ) : null}
                     {all.length > 1 ? (
                         <div className="mt-5 flex flex-wrap justify-center gap-1.5">
                             {all.map((x) => (
@@ -82,6 +103,7 @@ function Preview({ theme: t }: { theme: HomeScreenTemplate }) {
                         </div>
                     </div>
                     <div className="mt-5">
+                        <InfoRow icon={Smartphone} label="Theme Type"><ThemeTypePill theme={t} /></InfoRow>
                         <InfoRow icon={Layers} label="Event Category">{t.eventCategory?.name ?? '—'}</InfoRow>
                         <InfoRow icon={CircleCheck} label="Status"><StatusPill active={isActiveTheme(t)} pending={Number(t.is_active) === 2} /></InfoRow>
                         <InfoRow icon={Star} label="Default Theme">

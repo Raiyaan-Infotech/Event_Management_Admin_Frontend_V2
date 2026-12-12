@@ -27,8 +27,28 @@ export interface TemplateColor {
     hex: string;
 }
 
+/** Theme type (2026-12-12): one home screen for the event, or one per event day. */
+export type ThemeScreenType = 'single' | 'multi';
+
+/** Most days a Multi Day theme (and a multi-day event) can have. MUST match MAX_DAYS in the backend. */
+export const MAX_THEME_DAYS = 7;
+
+/** One Multi Day screenshot: Day 1..7, no gaps. */
+export interface ThemeDayImage {
+    day: number;
+    image_url: string;
+    image_name: string | null;
+    image_size: number | null;
+}
+
 export interface HomeScreenTemplate {
     id: number;
+    /** 'single' = one home screen; 'multi' = one per event day (day_images). */
+    screen_type: ThemeScreenType;
+    /** Multi only: Day 1..N screenshots (image_url = Day 1's). Empty for single. */
+    day_images: ThemeDayImage[];
+    /** 1 for single, the number of day screenshots for multi. */
+    day_count?: number;
     /** "THM-001". */
     theme_code: string | null;
     name: string;
@@ -69,6 +89,8 @@ export interface HomeScreenTemplateStats {
 
 export type HomeScreenTemplatePayload = Partial<{
     theme_code: string;
+    screen_type: ThemeScreenType;
+    day_images: ThemeDayImage[] | null;
     name: string;
     description: string | null;
     event_category_id: number;

@@ -306,10 +306,10 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
     const nextDay = form.day_images.length + 1;
     const dayPanel = (
         <>
-            <SectionTitle icon={Layers}>Day Background Images <span className="text-destructive">*</span></SectionTitle>
+            <SectionTitle icon={Layers}>Day Preview Images <span className="text-destructive">*</span></SectionTitle>
             <p className="mt-2 px-1 text-xs text-muted-foreground">
                 One background image per event day, Day 1 to Day {MAX_THEME_DAYS}. Upload them in order — at least Day 1 and Day 2.
-                Upload plain background art only — not a full home screen design. The app draws the names, date and menu on top. Organizers see Day 1 on the theme card; a 3-day event uses Days 1–3.
+                Upload a screenshot of each day's design, as a preview. The app shows its own coded design for each day of this Theme ID, changing automatically by date. Organizers see Day 1 on the theme card; a 3-day event uses Days 1–3.
             </p>
             <div className="mt-4 flex justify-center">
                 {shownImage ? (

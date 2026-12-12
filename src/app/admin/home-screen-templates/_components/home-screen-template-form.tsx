@@ -170,7 +170,7 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
             }));
             setErrors((prev) => ({ ...prev, day_images: false }));
             setShownDay(day);
-            toast.success(`Day ${day} background uploaded`);
+            toast.success(`Day ${day} preview uploaded`);
         } catch (error: any) {
             toast.error(error?.response?.data?.message || error?.message || 'Upload failed');
         } finally {
@@ -229,7 +229,7 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
             event_category_id: !form.event_category_id,
             sort_order: form.sort_order === '' || Number(form.sort_order) < 0,
             image_url: !isMulti && !form.image_url,
-            day_images: isMulti && form.day_images.length < 2,
+            day_images: isMulti && form.day_images.length < MAX_THEME_DAYS,
         };
         setErrors(next);
         if (next.theme_code && code) {
@@ -237,7 +237,7 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
             return;
         }
         if (next.day_images && Object.entries(next).every(([k, v]) => k === 'day_images' || !v)) {
-            toast.error('A Multi Day theme needs at least the Day 1 and Day 2 background images.');
+            toast.error(`A Multi Day theme needs all ${MAX_THEME_DAYS} day preview images (${form.day_images.length} of ${MAX_THEME_DAYS} uploaded).`);
             return;
         }
         if (Object.values(next).some(Boolean)) {
@@ -308,8 +308,8 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
         <>
             <SectionTitle icon={Layers}>Day Preview Images <span className="text-destructive">*</span></SectionTitle>
             <p className="mt-2 px-1 text-xs text-muted-foreground">
-                One background image per event day, Day 1 to Day {MAX_THEME_DAYS}. Upload them in order — at least Day 1 and Day 2.
-                Upload a screenshot of each day's design, as a preview. The app shows its own coded design for each day of this Theme ID, changing automatically by date. Organizers see Day 1 on the theme card; a 3-day event uses Days 1–3.
+                A Multi Day theme needs all {MAX_THEME_DAYS} days: upload a screenshot of each day's design, Day 1 to Day {MAX_THEME_DAYS}, in order, as a preview.
+                The app shows its own coded design for each day of this Theme ID. An event of fewer days picks which designs it uses (a 3-day event picks any 3 of the {MAX_THEME_DAYS}), and the app changes the design automatically by date.
             </p>
             <div className="mt-4 flex justify-center">
                 {shownImage ? (
@@ -327,7 +327,7 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                         )}
                     >
                         {uploading ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : <UploadCloud className="h-8 w-8 text-primary" />}
-                        <span className="px-4 text-sm text-muted-foreground">Upload the Day 1 background image</span>
+                        <span className="px-4 text-sm text-muted-foreground">Upload the Day 1 preview image</span>
                     </button>
                 )}
             </div>

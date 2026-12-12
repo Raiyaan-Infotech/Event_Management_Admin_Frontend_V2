@@ -75,7 +75,7 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                             <InfoRow icon={Hash} label="Theme ID">{t.theme_code ?? '—'}</InfoRow>
                             <InfoRow icon={Type} label="Theme Name">{t.name}</InfoRow>
                             <InfoRow icon={Smartphone} label="Theme Type">
-                                {isMultiTheme(t) ? `Multi Day (${t.day_images.length} day screenshots)` : 'Single Day'}
+                                {isMultiTheme(t) ? `Multi Day (${t.day_images.length} day backgrounds)` : 'Single Day'}
                             </InfoRow>
                             <InfoRow icon={Layers} label="Event Category">{t.eventCategory?.name ?? '—'}</InfoRow>
                             <InfoRow icon={ListOrdered} label="Display Order">{t.sort_order}</InfoRow>
@@ -93,7 +93,7 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                 <div className="min-w-0 space-y-4">
                     {isMultiTheme(t) ? (
                         <Card className="p-4">
-                            <p className="rounded-lg bg-primary/5 px-3 py-2 text-base font-bold">Day Screenshots</p>
+                            <p className="rounded-lg bg-primary/5 px-3 py-2 text-base font-bold">Day Background Images</p>
                             <p className="mt-2 text-xs text-muted-foreground">An event uses as many days as it runs (a 3-day event shows Days 1–3).</p>
                             <div className="mt-3"><DayScreens days={t.day_images} size={72} /></div>
                         </Card>

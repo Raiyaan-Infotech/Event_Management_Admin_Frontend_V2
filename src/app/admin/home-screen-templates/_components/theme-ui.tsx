@@ -185,22 +185,27 @@ export function ThemeDeletePopup({
 }) {
     const remove = useDeleteHomeScreenTemplate(onDeleted);
     const used = theme?.assigned_events ?? 0;
+    // The category's default theme cannot be deleted either (the server refuses it too).
+    const isDefault = !!theme && isDefaultTheme(theme);
+    const blocked = used > 0 || isDefault;
     return (
         <DeleteDialog
             open={!!theme}
             onOpenChange={(open) => !open && onClose()}
-            title={used > 0 ? 'Cannot delete theme' : 'Delete theme'}
+            title={blocked ? 'Cannot delete theme' : 'Delete theme'}
             description={
                 !theme
                     ? ''
+                    : isDefault
+                        ? `"${theme.name}" is the default theme for ${theme.eventCategory?.name ?? 'its category'}. Set another theme as default first, then delete this one.`
                     : used > 0
                         ? `"${theme.name}" is used by ${used} event${used === 1 ? '' : 's'}. Move ${used === 1 ? 'it' : 'them'} to another theme first, or deactivate this theme instead.`
                         : `Delete "${theme.name}" (${theme.theme_code ?? ''})? This cannot be undone.`
             }
-            confirmDisabled={used > 0}
+            confirmDisabled={blocked}
             isDeleting={remove.isPending}
             onConfirm={() => {
-                if (theme && used === 0) remove.mutate(theme.id, { onSuccess: onClose });
+                if (theme && !blocked) remove.mutate(theme.id, { onSuccess: onClose });
             }}
         />
     );
@@ -223,7 +228,7 @@ export function ThemeActionsMenu({
         { icon: Pencil, label: 'Edit Theme', href: themeRoutes.edit(theme.id) },
         { icon: Smartphone, label: 'Preview Screenshot', href: themeRoutes.preview(theme.id) },
         // A Multi Day theme's screenshots are one per day — replaced on the Edit page.
-        { icon: ImageUp, label: isMultiTheme(theme) ? 'Replace Day Screenshots' : 'Replace Screenshot', href: isMultiTheme(theme) ? themeRoutes.edit(theme.id) : themeRoutes.replace(theme.id) },
+        { icon: ImageUp, label: isMultiTheme(theme) ? 'Replace Day Backgrounds' : 'Replace Screenshot', href: isMultiTheme(theme) ? themeRoutes.edit(theme.id) : themeRoutes.replace(theme.id) },
         { icon: Star, label: 'Set as Default', href: themeRoutes.setDefault(theme.id) },
         { icon: CalendarDays, label: 'View Assigned Events', href: themeRoutes.events(theme.id) },
         { icon: Power, label: active ? 'Deactivate' : 'Activate', href: themeRoutes.status(theme.id) },

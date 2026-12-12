@@ -129,6 +129,8 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
     const isMulti = form.screen_type === 'multi';
     // The type is fixed while events use the theme (server refuses it too).
     const typeLocked = isEdit && (initial?.assigned_events ?? 0) > 0;
+    // The saved default theme: its default tick is locked (server refuses unticking it).
+    const wasDefault = isEdit && Number(initial?.is_default) === 1;
 
     useEffect(() => () => { if (localUrl) URL.revokeObjectURL(localUrl); }, [localUrl]);
 
@@ -174,7 +176,7 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
             }));
             setErrors((prev) => ({ ...prev, day_images: false }));
             setShownDay(day);
-            toast.success(`Day ${day} screenshot uploaded`);
+            toast.success(`Day ${day} background uploaded`);
         } catch (error: any) {
             toast.error(error?.response?.data?.message || error?.message || 'Upload failed');
         } finally {
@@ -241,7 +243,7 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
             return;
         }
         if (next.day_images && Object.entries(next).every(([k, v]) => k === 'day_images' || !v)) {
-            toast.error('A Multi Day theme needs at least the Day 1 and Day 2 screenshots.');
+            toast.error('A Multi Day theme needs at least the Day 1 and Day 2 background images.');
             return;
         }
         if (Object.values(next).some(Boolean)) {
@@ -310,10 +312,10 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
     const nextDay = form.day_images.length + 1;
     const dayPanel = (
         <>
-            <SectionTitle icon={Layers}>Day Screenshots <span className="text-destructive">*</span></SectionTitle>
+            <SectionTitle icon={Layers}>Day Background Images <span className="text-destructive">*</span></SectionTitle>
             <p className="mt-2 px-1 text-xs text-muted-foreground">
-                One home screen per event day, Day 1 to Day {MAX_THEME_DAYS}. Upload them in order — at least Day 1 and Day 2.
-                Organizers see the Day 1 screenshot on the theme card; a 3-day event uses Days 1–3.
+                One background image per event day, Day 1 to Day {MAX_THEME_DAYS}. Upload them in order — at least Day 1 and Day 2.
+                Upload plain background art only — not a full home screen design. The app draws the names, date and menu on top. Organizers see Day 1 on the theme card; a 3-day event uses Days 1–3.
             </p>
             <div className="mt-4 flex justify-center">
                 {shownImage ? (
@@ -331,7 +333,7 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                         )}
                     >
                         {uploading ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : <UploadCloud className="h-8 w-8 text-primary" />}
-                        <span className="px-4 text-sm text-muted-foreground">Upload the Day 1 screenshot</span>
+                        <span className="px-4 text-sm text-muted-foreground">Upload the Day 1 background image</span>
                     </button>
                 )}
             </div>
@@ -579,6 +581,8 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                         <label className="flex items-start gap-2.5 sm:col-span-2">
                             <Checkbox
                                 checked={form.is_default}
+                                // The current default stays default until another theme is set as default.
+                                disabled={wasDefault}
                                 onCheckedChange={(v) => {
                                     setField('is_default', v === true);
                                     // The default theme is always active.
@@ -588,7 +592,11 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                             />
                             <span className="text-sm">
                                 Set as Default Theme for this Event Category
-                                <span className="block text-xs text-muted-foreground">New events of this category get this theme when the organizer picks none. Only one default per category, and it is always active.</span>
+                                <span className="block text-xs text-muted-foreground">
+                                    {wasDefault
+                                        ? 'This is the default theme for its category, so it stays active and cannot be deleted. To change it, open another theme and use Set as Default.'
+                                        : 'New events of this category get this theme when the organizer picks none. Only one default per category, and it is always active.'}
+                                </span>
                             </span>
                         </label>
                         <label className="flex items-start gap-2.5 sm:col-span-2">

@@ -40,7 +40,7 @@ import { mediaApi } from '@/hooks/use-media';
 import { useEventCategories } from '@/hooks/use-menu-management';
 import {
     useCreateHomeScreenTemplate,
-    useHomeScreenTemplates,
+    useNextThemeCode,
     useUpdateHomeScreenTemplate,
     MAX_THEME_DAYS,
     type HomeScreenTemplate,
@@ -87,12 +87,6 @@ const fromInitial = (row?: HomeScreenTemplate | null): FormState => ({
     image_size: row?.image_size ?? null,
 });
 
-/** The next free Theme ID after the highest one listed ("THM-010" -> "THM-011"). */
-const nextCode = (code?: string | null) => {
-    const m = /^THM-(\d+)$/.exec(code || '');
-    return `THM-${String((m ? Number(m[1]) : 0) + 1).padStart(3, '0')}`;
-};
-
 function FieldLabel({ children, htmlFor, required, hint }: { children: React.ReactNode; htmlFor?: string; required?: boolean; hint?: string }) {
     return (
         <Label htmlFor={htmlFor} className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
@@ -135,9 +129,9 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
     useEffect(() => () => { if (localUrl) URL.revokeObjectURL(localUrl); }, [localUrl]);
 
     const { data: eventCategories } = useEventCategories({ limit: 200, is_active: 1 });
-    // Create: suggest the next Theme ID after the highest one in use.
-    const { data: lastCode } = useHomeScreenTemplates(isEdit ? undefined : { limit: 1, sort_by: 'theme_code', sort_order: 'DESC' });
-    const suggested = !isEdit && lastCode ? nextCode(lastCode.data[0]?.theme_code) : '';
+    // Create: suggest the next free Theme ID (the server counts deleted themes too).
+    const { data: nextFree } = useNextThemeCode(!isEdit);
+    const suggested = !isEdit ? nextFree ?? '' : '';
     const [codeTouched, setCodeTouched] = useState(false);
     const themeCode = isEdit || codeTouched ? form.theme_code : (form.theme_code || suggested);
 

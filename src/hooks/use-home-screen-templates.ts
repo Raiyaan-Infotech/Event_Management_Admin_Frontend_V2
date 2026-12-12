@@ -185,6 +185,15 @@ function onError(queryClient: ReturnType<typeof useQueryClient>, verb: string) {
     };
 }
 
+/** The next free Theme ID from the server — counts deleted themes too (a Theme ID is never reused). */
+export function useNextThemeCode(enabled = true) {
+    return useQuery({
+        queryKey: [...KEY, 'next-code'],
+        queryFn: async () => (await apiClient.get(`${PATH}/next-code`)).data.data.theme_code as string,
+        enabled,
+    });
+}
+
 export function useHomeScreenTemplates(params?: Record<string, unknown>) {
     return useQuery({ queryKey: [...KEY, params ?? {}], queryFn: () => api.getAll(params) });
 }

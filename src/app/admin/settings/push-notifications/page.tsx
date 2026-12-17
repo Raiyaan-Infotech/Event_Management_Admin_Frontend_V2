@@ -1,7 +1,7 @@
 import { PushNotificationConfigContent } from "./_components/push-notification-config-content";
 
 export const metadata = {
-  title: "Push Notification Settings | Admin Portal",
+  title: "Push Notification Settings",
   description: "Configure Firebase Cloud Messaging and push notification credentials",
 };
 

@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import { VideoTutorialFormContent } from '../../../_components/video-tutorial-form-content';
 
 export const metadata: Metadata = {
-    title: 'Edit Video Tutorial | Website Builder Admin',
+    title: 'Edit Video Tutorial · Website Builder',
     description: 'Edit video tutorial details.',
 };
 

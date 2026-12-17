@@ -73,7 +73,7 @@ export default function LoginPage() {
               className="absolute inset-0 w-full h-full object-cover"
             />
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500" />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#CD0B65] to-[#3B0A5E]" />
           )}
           {/* Overlay Content */}
           <div className="relative z-10 flex flex-col justify-center p-12 text-white">

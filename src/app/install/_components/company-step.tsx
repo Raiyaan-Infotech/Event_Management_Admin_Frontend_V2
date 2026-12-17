@@ -114,7 +114,7 @@ export function CompanyStep({ data, onNext, onBack }: CompanyStepProps) {
                 </Label>
                 <Input
                   id="name"
-                  placeholder="Acme Inc."
+                  placeholder="Company name"
                   {...register('name')}
                   onChange={handleNameChange}
                 />
@@ -171,7 +171,7 @@ export function CompanyStep({ data, onNext, onBack }: CompanyStepProps) {
               <Label htmlFor="copyright">
                 Copyright Name <span className="text-destructive">*</span>
               </Label>
-              <Input id="copyright" placeholder="© Acme Inc." {...register('copyright')} />
+              <Input id="copyright" placeholder="© Company name" {...register('copyright')} />
               {errors.copyright && (
                 <p className="text-xs text-destructive">{errors.copyright.message}</p>
               )}

@@ -272,7 +272,7 @@ export function ProfileContent() {
                     <Input
                       id="email"
                       type="email"
-                      placeholder="john@example.com"
+                      placeholder="you@company.com"
                       disabled
                       className="opacity-60 cursor-not-allowed"
                       {...profileForm.register("email")}

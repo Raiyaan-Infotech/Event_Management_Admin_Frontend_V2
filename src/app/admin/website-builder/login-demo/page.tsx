@@ -3,7 +3,7 @@ import { LoginDemoContent } from '../_components/login-demo-content';
 import { PageLoader } from '@/components/common/page-loader';
 
 export const metadata = {
-    title: 'Login & Demo Block Customizer | Website Builder',
+    title: 'Login & Demo Block Customizer · Website Builder',
     description: 'Select and apply Login & Demo CTA block variants per page.',
 };
 

@@ -1,7 +1,7 @@
 import { FaqFormContent } from '../../../_components/faq-form-content';
 
 export const metadata = {
-    title: 'Edit FAQ | Website Builder Admin',
+    title: 'Edit FAQ · Website Builder',
 };
 
 interface EditFaqPageProps {

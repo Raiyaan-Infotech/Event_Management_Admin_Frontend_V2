@@ -1,7 +1,7 @@
 import { MenusContent } from "./_components/menus-content";
 
 export const metadata = {
-  title: "Menus | Admin Panel",
+  title: "Menus",
   description: "Manage menu items",
 };
 

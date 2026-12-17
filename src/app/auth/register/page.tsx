@@ -84,7 +84,7 @@ export default function RegisterPage() {
               className="absolute inset-0 w-full h-full object-cover"
             />
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500" />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#CD0B65] to-[#3B0A5E]" />
           )}
           {/* Overlay Content */}
           <div className="relative z-10 flex flex-col justify-center p-12 text-white">
@@ -134,7 +134,7 @@ export default function RegisterPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="john@example.com"
+                  placeholder="you@company.com"
                   className="bg-gray-50 border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:ring-indigo-500"
                   {...register("email")}
                 />

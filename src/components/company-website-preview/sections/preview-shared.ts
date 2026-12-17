@@ -571,7 +571,7 @@ export function buildFooter(footerSettings: AnyRecord = {}, pages: AnyRecord[] =
     email: email.toLowerCase(),
     address,
     copyright: stringValue(footerSettings?.copyright_text, `© ${new Date().getFullYear()} ${companyName}. All rights reserved.`),
-    poweredBy: stringValue(footerSettings?.powered_by_text, 'Powered by EventCraft Website Builder'),
+    poweredBy: stringValue(footerSettings?.powered_by_text, 'Powered by Event Invite'),
   };
 }
 

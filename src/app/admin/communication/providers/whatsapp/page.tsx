@@ -1,7 +1,7 @@
 import { WhatsAppConfigContent } from './_components/whatsapp-config-content';
 
 export const metadata = {
-    title: 'WhatsApp Configuration | Admin Portal',
+    title: 'WhatsApp Configuration',
     description: 'Configure the Meta WhatsApp Cloud API',
 };
 

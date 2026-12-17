@@ -20,8 +20,8 @@ const lora = Lora({
 });
 
 export const metadata: Metadata = {
-  title: "Admin Dashboard",
-  description: "Admin Dashboard - Base Project",
+  title: { default: "Event Invite Admin", template: "%s · Event Invite Admin" },
+  description: "Manage clients, plans, templates and websites for Event Invite.",
 };
 
 export default function RootLayout({

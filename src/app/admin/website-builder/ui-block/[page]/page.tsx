@@ -1,7 +1,7 @@
 import { UiBlockContent } from "../../_components/ui-block-content";
 
 export const metadata = {
-    title: "Web UI Block | Website Builder",
+    title: "Web UI Block · Website Builder",
     description: "Manage page UI section sequence and block visibility",
 };
 

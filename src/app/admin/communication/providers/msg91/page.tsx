@@ -1,7 +1,7 @@
 import { Msg91ConfigContent } from './_components/msg91-config-content';
 
 export const metadata = {
-    title: 'MSG91 Configuration | Admin Portal',
+    title: 'MSG91 Configuration',
     description: 'Configure MSG91 for SMS, OTP and email',
 };
 

@@ -1,7 +1,7 @@
 import { HighlightsContent } from "../../../_components/highlights-content";
 
 export const metadata = {
-    title: "Highlights Customization | Website Builder",
+    title: "Highlights Customization · Website Builder",
     description: "Design and customize highlights section",
 };
 

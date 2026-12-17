@@ -117,7 +117,7 @@ export function EditCompanyDialog({
                     <FormItem>
                       <FormLabel>Company Name *</FormLabel>
                       <FormControl>
-                        <Input {...field} placeholder="Acme Corporation" />
+                        <Input {...field} placeholder="Company name" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

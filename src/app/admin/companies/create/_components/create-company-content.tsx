@@ -117,7 +117,7 @@ export function CreateCompanyContent() {
                       <FormControl>
                         <Input
                           {...field}
-                          placeholder="Acme Corporation"
+                          placeholder="Company name"
                           onChange={(e) => {
                             field.onChange(e);
                             handleNameChange(e.target.value);

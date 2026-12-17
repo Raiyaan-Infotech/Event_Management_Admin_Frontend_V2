@@ -102,7 +102,7 @@ export default function ForgotPasswordPage() {
       <div className="min-h-screen h-screen flex">
         {/* Left Side - Background */}
         <div className="hidden lg:flex lg:w-[60%] relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#CD0B65] to-[#3B0A5E]" />
           <div className="relative z-10 flex flex-col justify-center p-12 text-white">
             <h2 className="text-4xl font-bold mb-4">Reset Password</h2>
             <p className="text-lg text-white/80 max-w-md">

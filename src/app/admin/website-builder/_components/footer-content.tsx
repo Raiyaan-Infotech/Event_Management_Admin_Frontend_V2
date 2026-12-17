@@ -135,7 +135,7 @@ export function FooterContent() {
     ];
 
     const copyright = '© 2026 RA Events. All rights reserved.';
-    const poweredBy = 'Powered by EventCraft Website Builder';
+    const poweredBy = 'Powered by Event Invite';
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];

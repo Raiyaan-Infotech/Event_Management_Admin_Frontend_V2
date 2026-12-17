@@ -19,7 +19,6 @@ import {
   Gift,
   MessageCircle,
   Bell,
-  ArrowRight,
 } from 'lucide-react';
 import { Icon } from '@iconify/react';
 import type { ThemeColors } from './preview-shared';
@@ -154,19 +153,6 @@ function FeaturesSectionBase({ features, theme }: { features: FeatureItem[]; the
                     ))}
                   </ul>
                 )}
-
-                {/* One theme colour for every card — the rotating accent stays
-                    on the icon and bullets, but a call to action that changes
-                    colour per card reads as four different links. `mt-auto`
-                    pins it to the card's bottom edge so the row aligns. */}
-                <a
-                  href="#"
-                  className="mt-auto inline-flex items-center gap-1 pt-4 text-[13px] font-bold transition-colors"
-                  style={{ color: theme.primaryButton }}
-                >
-                  {item.ctaLabel || t('features.view_details', 'View Feature')}
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                </a>
               </div>
             );
           })}

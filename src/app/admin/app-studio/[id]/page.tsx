@@ -1,0 +1,130 @@
+'use client';
+
+/**
+ * Admin → App Studio → builder (2026-12-18). Loads the theme's saved design, hands it
+ * to the App Studio builder, and saves / publishes through the API. The builder is
+ * mounted once per theme load, so a background refetch never replaces unsaved work.
+ */
+
+import { useEffect, useRef } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { useSidebar } from '@/components/ui/sidebar';
+import { mediaApi } from '@/hooks/use-media';
+import { useEventCategories } from '@/hooks/use-menu-management';
+import {
+    apiMessage, appStudioApi, useAppStudioDesign, useInvalidateAppStudio,
+} from '@/hooks/use-app-studio';
+import AppStudioJsx from '../_components/AppStudio';
+import '../_components/studio.scoped.css';
+
+/** The builder is plain JSX (Jamal's App Studio source); these are the props it takes. */
+interface StudioProps {
+    initialSchema: Record<string, unknown> | null;
+    meta: { id: number; name: string; version: number; category: string; categoryId: number | null };
+    categories: { id: number; name: string }[];
+    onSave: (schema: unknown, meta: { name: string; categoryId: number | null }) => Promise<unknown>;
+    onPublish: () => Promise<unknown>;
+    onUploadAsset: (file: File) => Promise<string>;
+    onBack: () => void;
+}
+const AppStudio = AppStudioJsx as unknown as React.ComponentType<StudioProps>;
+
+export default function AppStudioBuilderPage() {
+    const params = useParams<{ id: string }>();
+    const router = useRouter();
+    const id = Number(params.id) || null;
+    const { data: design, isLoading, isError, error } = useAppStudioDesign(id);
+    const { data: eventCategories } = useEventCategories({ limit: 200, is_active: 1 });
+    const invalidate = useInvalidateAppStudio();
+
+    // The builder needs the whole width: fold the admin menu while it is open, and put it
+    // back as it was on leaving.
+    const { open: menuOpen, setOpen: setMenuOpen } = useSidebar();
+    const menuWasOpen = useRef(menuOpen);
+    useEffect(() => {
+        const wasOpen = menuWasOpen.current;
+        setMenuOpen(false);
+        return () => setMenuOpen(wasOpen);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // The row as last saved: revision for the save check, name/category to send only when changed.
+    const saved = useRef<{ revision: number; name: string; categoryId: number | null } | null>(null);
+    if (design && !saved.current) {
+        saved.current = { revision: design.draft_revision, name: design.name, categoryId: design.event_category_id };
+    }
+
+    if (isLoading || (!design && !isError)) {
+        return (
+            <div className="flex h-[60vh] items-center justify-center gap-2 text-muted-foreground">
+                <Loader2 className="h-5 w-5 animate-spin" /> Loading App Studio…
+            </div>
+        );
+    }
+    if (isError || !design || !id) {
+        return (
+            <Card className="mx-auto mt-10 max-w-md space-y-3 p-6 text-center">
+                <p className="font-semibold">This theme could not be opened.</p>
+                <p className="text-sm text-muted-foreground">{apiMessage(error, 'It may have been deleted.')}</p>
+                <Button onClick={() => router.push('/admin/app-studio')}>Back to App Studio</Button>
+            </Card>
+        );
+    }
+
+    const categories = (eventCategories?.data ?? []).map((c) => ({ id: Number(c.id), name: String(c.name) }));
+
+    const onSave = async (schema: unknown, meta: { name: string; categoryId: number | null }) => {
+        const last = saved.current!;
+        try {
+            const name = meta.name.trim();
+            if (!name) throw new Error('Give the theme a name (Theme tab) before saving.');
+            if (name !== last.name || meta.categoryId !== last.categoryId) {
+                await appStudioApi.update(id, { name, event_category_id: meta.categoryId });
+                last.name = name;
+                last.categoryId = meta.categoryId;
+            }
+            const next = await appStudioApi.saveDesign(id, schema, last.revision);
+            last.revision = next.draft_revision;
+            invalidate();
+            return next;
+        } catch (e) {
+            throw new Error(e instanceof Error && !('response' in e) ? e.message : apiMessage(e, 'Could not save. Try again.'));
+        }
+    };
+
+    const onPublish = async () => {
+        try {
+            const next = await appStudioApi.publish(id);
+            invalidate();
+            return next;
+        } catch (e) {
+            throw new Error(apiMessage(e, 'Could not publish. Try again.'));
+        }
+    };
+
+    const onUploadAsset = async (file: File) => {
+        try {
+            return (await mediaApi.upload(file, 'app-studio')).url;
+        } catch (e) {
+            throw new Error(e instanceof Error && !('response' in e) ? e.message : apiMessage(e, 'Upload failed. Try again.'));
+        }
+    };
+
+    return (
+        <div className="ei-app-studio -m-3 sm:-m-4 md:-m-5" style={{ '--ei-studio-height': 'calc(100dvh - 64px)' } as React.CSSProperties}>
+            <AppStudio
+                key={design.id}
+                initialSchema={design.draft}
+                meta={{ id: design.id, name: design.name, version: design.version, category: design.eventCategory?.name ?? '', categoryId: design.event_category_id }}
+                categories={categories}
+                onSave={onSave}
+                onPublish={onPublish}
+                onUploadAsset={onUploadAsset}
+                onBack={() => router.push('/admin/app-studio')}
+            />
+        </div>
+    );
+}

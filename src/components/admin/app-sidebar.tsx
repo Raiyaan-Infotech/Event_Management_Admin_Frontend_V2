@@ -58,6 +58,7 @@ import {
   CalendarDays,
   CalendarRange,
   Inbox,
+  PanelsTopLeft,
 } from "lucide-react";
 import {
   Sidebar,
@@ -218,6 +219,15 @@ const menuItems: MenuItem[] = [
         permission: "home_screen_templates.view",
       },
     ],
+  },
+  {
+    // App Studio (2026-12-18): build the mobile app's screens visually (FlutterFlow-style)
+    // for any occasion; saved in the database, the app reads the published design later.
+    // Same permission as Home Screen Themes.
+    labelKey: "App Studio",
+    href: "/admin/app-studio",
+    icon: PanelsTopLeft,
+    permission: "home_screen_templates.view",
   },
   {
     // Home Screen Categories keep their own "Template" group, as before (2026-12-11).

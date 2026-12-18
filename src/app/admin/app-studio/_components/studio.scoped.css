@@ -8,4 +8,4 @@
 
 /* Admin portal (2026-12-18): long theme names stay on one line. */
 .ei-app-studio .project{min-width:0;flex:0 1 auto}
-.ei-app-studio .project strong,.ei-app-studio .project small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+.ei-app-studio .project strong{display:flex;align-items:center;gap:4px;max-width:280px;min-width:0}.ei-app-studio .project strong svg{flex:none}.ei-app-studio .project-name,.ei-app-studio .project small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.ei-app-studio .project small{max-width:280px}.ei-app-studio .project>div:last-child{min-width:0}

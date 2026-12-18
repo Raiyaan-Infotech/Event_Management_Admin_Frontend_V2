@@ -143,7 +143,7 @@ export function FeaturesFirstHighlightSection({ theme, companyName }: SectionPro
                                     <div className="h-1.5 w-10 bg-slate-700 rounded-full mx-auto mb-2" />
                                     <div className="relative aspect-[3/4] rounded-xl overflow-hidden border border-slate-700/80 shadow-inner group/img">
                                         <img
-                                            src="/images/event-app-mockup.png"
+                                            src="/images/event-app-mockup.webp"
                                             alt="Event App Showcase"
                                             className="w-full h-full object-cover object-center"
                                             onError={(e) => {
@@ -405,7 +405,7 @@ export function ContactSignupDemoSection({ theme, companyName }: SectionProps) {
                                 <div className="h-1 w-6 bg-slate-700 rounded-full mx-auto mb-1" />
                                 <div className="relative aspect-[9/16] rounded-xl bg-white overflow-hidden shadow-inner group">
                                     <img
-                                        src="/images/event-app-mockup.png"
+                                        src="/images/event-app-mockup.webp"
                                         alt="Scan QR Code Invite App"
                                         className="w-full h-full object-cover object-center"
                                         onError={(e) => {
@@ -570,7 +570,7 @@ export function TemplateDemoSection({ theme, companyName }: SectionProps) {
                                     <div className="h-1 w-8 bg-slate-700 rounded-full mx-auto mb-1.5" />
                                     <div className="relative aspect-[3/4] rounded-xl overflow-hidden border border-slate-700/80 shadow-inner">
                                         <img
-                                            src="/images/event-app-mockup.png"
+                                            src="/images/event-app-mockup.webp"
                                             alt="Template Builder Showcase"
                                             className="w-full h-full object-cover object-center"
                                             onError={(e) => {

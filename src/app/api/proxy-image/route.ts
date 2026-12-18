@@ -73,6 +73,12 @@ export async function GET(request: NextRequest) {
         return new NextResponse('Host not allowed', { status: 400, headers: SAFE_HEADERS });
     }
 
+    // A link with the media row's version (`upd` = updated_at, added by the media
+    // library) changes whenever the image does, so the BROWSER may keep it for an
+    // hour: every thumbnail on every visit was a function call + S3 download
+    // (Vercel review 2026-12-19). Links without it (the cropper) stay no-store.
+    const versioned = targetUrl.searchParams.has('upd');
+
     try {
         // Version stamp so each refresh is a unique URL and never a stale cached copy.
         targetUrl.searchParams.set('_v', Date.now().toString());
@@ -104,7 +110,11 @@ export async function GET(request: NextRequest) {
         }
 
         return new NextResponse(arrayBuffer, {
-            headers: { ...SAFE_HEADERS, 'Content-Type': contentType },
+            headers: {
+                ...SAFE_HEADERS,
+                ...(versioned ? { 'Cache-Control': 'private, max-age=3600' } : {}),
+                'Content-Type': contentType,
+            },
         });
     } catch (error) {
         console.error('[PROXY_ERROR]', error);

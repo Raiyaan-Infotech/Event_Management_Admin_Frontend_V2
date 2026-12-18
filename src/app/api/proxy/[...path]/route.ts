@@ -4,7 +4,14 @@ export const maxDuration = 60;
 
 const PORTAL_TYPE = 'admin';
 const ALLOWED_COOKIE_NAMES = new Set(["access_token", "refresh_token"]);
-const PROXY_TIMEOUT_MS = 50000;
+/*
+  Reads (GET / HEAD) wait 25 s and are tried a second time if the first attempt
+  fails; 25 + 1.5 + 25 stays inside maxDuration. Writes wait 55 s and are NEVER
+  retried: a POST that timed out may still have been saved, and sending it again
+  would save it twice (Vercel review 2026-12-19; was 50 s + retry for all).
+*/
+const READ_TIMEOUT_MS = 25000;
+const WRITE_TIMEOUT_MS = 55000;
 
 function getBackendBaseUrl(): string {
   let url = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1').trim();
@@ -75,14 +82,15 @@ async function forwardRequest(request: NextRequest, path: string, method: string
       cache: 'no-store',
     };
 
+    const isRead = method === 'GET' || method === 'HEAD';
     let backendResponse: Response;
     try {
-      backendResponse = await fetchWithTimeout(backendUrl, fetchOptions, PROXY_TIMEOUT_MS);
+      backendResponse = await fetchWithTimeout(backendUrl, fetchOptions, isRead ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
     } catch (err) {
-      // Retry once after 1.5s delay if cold start timed out or aborted
-      console.warn(`[Proxy:${PORTAL_TYPE}] Initial attempt failed for ${backendUrl}, retrying for cold-start...`, err);
+      if (!isRead) throw err;
+      console.warn(`[Proxy:${PORTAL_TYPE}] Read failed for ${backendUrl}, trying once more...`, err);
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      backendResponse = await fetchWithTimeout(backendUrl, fetchOptions, PROXY_TIMEOUT_MS);
+      backendResponse = await fetchWithTimeout(backendUrl, fetchOptions, READ_TIMEOUT_MS);
     }
 
     if (process.env.NODE_ENV !== 'production') {

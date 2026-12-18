@@ -91,6 +91,10 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|public).*)',
+    // Pages only. Not API calls (the proxy, and the setup check this file makes
+    // itself), /uploads, or any file with an extension (images, fonts, icons):
+    // "public" was never a URL prefix, so those all ran middleware before
+    // (Vercel review 2026-12-19).
+    '/((?!api/|_next/static|_next/image|uploads/|favicon.ico|.*\\..*).*)',
   ],
 };

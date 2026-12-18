@@ -61,6 +61,18 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        // Old saved links used /api/uploads/…; that was a function doing the same
+        // job as the /uploads rewrite below. A redirect costs no function call
+        // (Vercel review 2026-12-19).
+        source: "/api/uploads/:path*",
+        destination: "/uploads/:path*",
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

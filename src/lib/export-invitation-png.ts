@@ -1,4 +1,3 @@
-import { toPng, toSvg } from 'html-to-image';
 import { apiClient } from '@/lib/api-client';
 
 /**
@@ -179,6 +178,10 @@ export async function downloadNodeAsImage(
     options: { pixelRatio?: number } = {}
 ): Promise<void> {
     const name = baseName.replace(/\.(png|svg)$/i, '');
+
+    // html-to-image loads on the first export, not with the page (2026-12-18):
+    // the templates page no longer carries it in its first download.
+    const { toPng, toSvg } = await import('html-to-image');
 
     await withInlinedImages(node, async () => {
         const dataUrl =

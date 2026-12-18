@@ -5,7 +5,25 @@ import type { NextConfig } from "next";
 const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
 const backendOrigin = rawApiUrl.replace(/\/api(\/v\d+)?\/?$/, "").replace(/\/$/, "") || "http://localhost:5000";
 
+/**
+ * Security headers on every page (2026-12-18, AI-CHECKLIST #8). Vercel adds only
+ * HSTS by itself. These stop the site being shown inside another site's frame
+ * (clickjacking: a hidden admin page under a fake button), stop browsers guessing
+ * a file's type, and keep full URLs out of the Referer sent to other sites.
+ * Framing by this same site stays allowed (previews, srcdoc editors).
+ */
+const SECURITY_HEADERS = [
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: '/:path*', headers: SECURITY_HEADERS }];
+  },
   webpack: (config, { isServer }) => {
     if (!isServer) {
       // Use axios pre-built browser bundle — no Node.js built-ins (http2/zlib/etc)

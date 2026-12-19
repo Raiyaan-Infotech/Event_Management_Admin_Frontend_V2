@@ -2,13 +2,14 @@
 
 ## Stack
 - Next.js + TypeScript + Tailwind CSS
-- Deployed on **Vercel** — auto-deploys on push to `main`
-- Live URL: https://event-management-admin-frontend.vercel.app
+- Deployed on **Vercel** (project `event-management-admin-frontend-v2`, functions in Mumbai via
+  `vercel.json` regions `bom1`) — auto-deploys on push to `main`
+- Live URL: https://admin.eventinvit.in (the old *.vercel.app address is retired)
 
 ## Environment Variables
 ```
-NEXT_PUBLIC_API_URL=https://event-management-admin-backend.onrender.com/api/v1
-NEXT_PUBLIC_APP_URL=https://event-management-admin-frontend.vercel.app
+NEXT_PUBLIC_API_URL=https://api.eventinvit.in/api/v1
+NEXT_PUBLIC_APP_URL=https://admin.eventinvit.in
 ```
 
 ## Structure
@@ -30,7 +31,8 @@ src/app/
 
 ## Key Conventions
 - Each module has a `_components/` folder with content components
-- API calls go directly to `NEXT_PUBLIC_API_URL`
+- API calls go through the same-origin proxy `/api/proxy/*` (src/app/api/proxy), which forwards to
+  `NEXT_PUBLIC_API_URL` with the admin cookies. Reads get one retry; writes are never retried.
 
 ## graphify
 

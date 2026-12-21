@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { PageLoader } from "@/components/common/page-loader";
+import { DeleteDialog } from "@/components/common/delete-dialog";
 import {
   usePushNotificationConfigs,
   useCreatePushNotificationConfig,
@@ -61,6 +62,7 @@ export function PushNotificationConfigContent() {
   const updateMutation = useUpdatePushNotificationConfig();
   const testMutation = useTestPushNotificationConnection();
   const deleteMutation = useDeletePushNotificationConfig();
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   // Selected config ID (defaults to active config or first)
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -641,11 +643,7 @@ export function PushNotificationConfigContent() {
               variant="outline"
               size="sm"
               disabled={deleteMutation.isPending}
-              onClick={() => {
-                if (confirm(`Are you sure you want to delete ${name}?`)) {
-                  deleteMutation.mutate(selectedId);
-                }
-              }}
+              onClick={() => setDeleteOpen(true)}
               className="w-full text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200 dark:border-rose-900"
             >
               <Trash2 className="w-3.5 h-3.5 mr-1.5" />
@@ -680,6 +678,17 @@ export function PushNotificationConfigContent() {
           Update Configuration
         </Button>
       </div>
+      <DeleteDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Delete Firebase project?"
+        description={`"${name}" will be removed from push notification settings. This cannot be undone.`}
+        isDeleting={deleteMutation.isPending}
+        onConfirm={() => {
+          if (selectedId) deleteMutation.mutate(selectedId);
+          setDeleteOpen(false);
+        }}
+      />
     </div>
   );
 }

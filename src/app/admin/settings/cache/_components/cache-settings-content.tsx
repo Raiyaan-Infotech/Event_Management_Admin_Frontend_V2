@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Database, Trash2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,32 +12,14 @@ import {
 } from "@/components/ui/card";
 import { toast } from "@/lib/toast";
 import { PermissionGuard } from "@/components/guards/permission-guard";
-import { PageLoader } from '@/components/common/page-loader';
+import { DeleteDialog } from '@/components/common/delete-dialog';
+import { NotConnectedNote } from '@/components/common/not-connected-note';
 
 export function CacheSettingsContent() {
-  const [isLoading, setIsLoading] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
-
-  useEffect(() => {
-    const fetchSettings = async () => {
-      setIsLoading(true);
-      try {
-        await new Promise(resolve => setTimeout(resolve, 500));
-      } catch (error) {
-        toast.error("Failed to load performance settings");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchSettings();
-  }, []);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const handleClearCache = async () => {
-    if (!confirm("Are you sure you want to clear all cache? This will clear cookies, localStorage, sessionStorage, and reload the page.")) {
-      return;
-    }
-
     setIsClearing(true);
     try {
       localStorage.clear();
@@ -68,9 +50,7 @@ export function CacheSettingsContent() {
   return (
     <PermissionGuard permission="settings.view">
       <>
-        <PageLoader open={isLoading} />
-
-        {!isLoading && (
+        {(
           <div className="space-y-6">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold">Performance</h1>
@@ -111,17 +91,19 @@ export function CacheSettingsContent() {
                 <div className="pt-2">
                   <Button
                     variant="destructive"
-                    onClick={handleClearCache}
+                    onClick={() => setConfirmOpen(true)}
                     disabled={isClearing}
                     className="w-full"
                   >
                     <Trash2 className="mr-2 h-4 w-4" />
-                    {isClearing ? "Clearing..." : "Clear All Cache"}
+                    {isClearing ? "Clearing…" : "Clear All Cache"}
                   </Button>
                 </div>
               </CardContent>
             </Card>
 
+            {/* These two buttons never did anything; disabled until a server API exists. */}
+            <NotConnectedNote detail="Optimize Tables and Clear Asset Cache are not linked to the server yet, so they are switched off." />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card>
                 <CardHeader>
@@ -134,7 +116,7 @@ export function CacheSettingsContent() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <Button variant="outline" className="w-full">
+                  <Button variant="outline" className="w-full" disabled>
                     <RefreshCw className="mr-2 h-4 w-4" />
                     Optimize Tables
                   </Button>
@@ -152,7 +134,7 @@ export function CacheSettingsContent() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <Button variant="outline" className="w-full">
+                  <Button variant="outline" className="w-full" disabled>
                     <Trash2 className="mr-2 h-4 w-4" />
                     Clear Asset Cache
                   </Button>
@@ -161,6 +143,18 @@ export function CacheSettingsContent() {
             </div>
           </div>
         )}
+        <DeleteDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title="Clear all cache?"
+          description="This clears cookies, local storage, session storage and cache storage in this browser, then reloads the page."
+          confirmText="Clear Cache"
+          isDeleting={isClearing}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            void handleClearCache();
+          }}
+        />
       </>
     </PermissionGuard>
   );

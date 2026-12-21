@@ -35,6 +35,7 @@ import {
     BuilderEffectSlider,
 } from './builder-field';
 import { PageLoader } from '@/components/common/page-loader';
+import { NotConnectedNote } from '@/components/common/not-connected-note';
 import { mediaApi } from '@/hooks/use-media';
 import { MediaCropDialog } from '@/components/common/media-crop-dialog';
 import { cn } from '@/lib/utils';
@@ -112,7 +113,6 @@ export function AdvanceSliderContent() {
 
     const [editingSlideId, setEditingSlideId] = useState<string>('1');
     const [activePreviewIndex, setActivePreviewIndex] = useState<number>(0);
-    const [isSaving, setIsSaving] = useState(false);
     const [previewOpen, setPreviewOpen] = useState(false);
 
     // Image Cropper State
@@ -193,14 +193,6 @@ export function AdvanceSliderContent() {
         }
     };
 
-    const handleSave = () => {
-        setIsSaving(true);
-        setTimeout(() => {
-            setIsSaving(false);
-            toast.success('Advanced Slider settings saved successfully!');
-        }, 500);
-    };
-
     const previewSlide = slides[activePreviewIndex] || activeSlide || slides[0];
 
     const prevPreview = () => {
@@ -244,16 +236,10 @@ export function AdvanceSliderContent() {
                     >
                         <Trash2 className="h-3.5 w-3.5" /> Delete
                     </Button>
-                    <Button
-                        size="sm"
-                        onClick={handleSave}
-                        disabled={isSaving}
-                        className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs h-8 px-4"
-                    >
-                        <Save className="h-3.5 w-3.5" /> {isSaving ? 'Saving...' : 'Save'}
-                    </Button>
                 </div>
             </div>
+            {/* Save hidden: no advance-slider API yet (owner to decide). */}
+            <NotConnectedNote what="Slides and settings on this page" />
 
             {/* 2-Column Main Layout Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

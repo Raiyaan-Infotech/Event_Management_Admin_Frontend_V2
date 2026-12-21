@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { RowTranslateButton } from '../_components/row-translate-dialog';
 import { ConfirmResetDialog } from '@/components/common/confirm-reset-dialog';
+import { DeleteDialog } from '@/components/common/delete-dialog';
 import { PageLoader } from '@/components/common/page-loader';
 import { cn } from '@/lib/utils';
 import { useCompanyPages } from '@/hooks/useCompanyWebsiteBuilder';
@@ -38,6 +39,8 @@ export default function PagesListPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [resetDialogOpen, setResetDialogOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+    // Row waiting for the centre "Delete?" popup; nothing is sent until Delete is pressed.
+    const [pendingDelete, setPendingDelete] = useState<WebPageRow | null>(null);
 
     const pages: WebPageRow[] = useMemo(
         () =>
@@ -213,7 +216,8 @@ export default function PagesListPage() {
                                                     type="button"
                                                     variant="outline"
                                                     size="icon"
-                                                    onClick={() => handleDeletePage(page)}
+                                                    onClick={() => setPendingDelete(page)}
+                                                    aria-label={`Delete ${page.title}`}
                                                     disabled={page.isSystem || isDeleting}
                                                     className="h-8 w-8 rounded-lg p-0 text-red-500 border-red-200 hover:bg-red-50 hover:border-red-300 disabled:opacity-40"
                                                 >
@@ -241,6 +245,17 @@ export default function PagesListPage() {
                 open={resetDialogOpen}
                 onOpenChange={setResetDialogOpen}
                 onConfirm={handleReset}
+            />
+            <DeleteDialog
+                open={pendingDelete !== null}
+                onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+                title="Delete page?"
+                description={pendingDelete ? `"${pendingDelete.title}" will be removed. This cannot be undone.` : undefined}
+                isDeleting={isDeleting}
+                onConfirm={() => {
+                    if (pendingDelete) void handleDeletePage(pendingDelete);
+                    setPendingDelete(null);
+                }}
             />
         </div>
     );

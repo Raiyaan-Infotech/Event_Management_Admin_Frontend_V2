@@ -43,6 +43,7 @@ import {
     useCompanySliders,
     useCompanySliderItems,
 } from '@/hooks/useCompanyWebsiteBuilder';
+import { DeleteDialog } from '@/components/common/delete-dialog';
 
 type SliderHeight = 'small' | 'medium' | 'large' | 'fullscreen';
 type LinkTargetMode = 'page' | 'custom';
@@ -116,6 +117,8 @@ export function SimpleSliderContent() {
     const [draft, setDraft] = useState<Slide | null>(null);
     const [activePreviewIndex, setActivePreviewIndex] = useState<number>(0);
     const [isSaving, setIsSaving] = useState(false);
+    // Row waiting for the centre "Delete?" popup; nothing is sent until Delete is pressed.
+    const [pendingDelete, setPendingDelete] = useState<Slide | null>(null);
     const [savingLabel, setSavingLabel] = useState('Saving slider...');
 
     // Image Cropper State
@@ -533,7 +536,8 @@ export function SimpleSliderContent() {
                                                                 type="button"
                                                                 variant="outline"
                                                                 size="icon"
-                                                                onClick={() => handleDeleteSlide(slide)}
+                                                                onClick={() => setPendingDelete(slide)}
+                                                                aria-label={`Delete slide ${slide.title || ''}`.trim()}
                                                                 disabled={isSaving}
                                                                 className="h-7.5 w-7.5 rounded-lg p-0 text-red-500 border-red-200 hover:bg-red-50 hover:border-red-300"
                                                             >
@@ -647,6 +651,17 @@ export function SimpleSliderContent() {
                 mimeType={cropMimeType}
                 onClose={() => setCropOpen(false)}
                 onCropped={handleCropped}
+            />
+            <DeleteDialog
+                open={pendingDelete !== null}
+                onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+                title="Delete slide?"
+                description={pendingDelete ? `"${pendingDelete.title || 'This slide'}" will be removed. This cannot be undone.` : undefined}
+                isDeleting={isSaving}
+                onConfirm={() => {
+                    if (pendingDelete) void handleDeleteSlide(pendingDelete);
+                    setPendingDelete(null);
+                }}
             />
         </div>
     );

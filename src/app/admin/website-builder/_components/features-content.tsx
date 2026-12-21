@@ -54,6 +54,7 @@ import {
 } from './builder-field';
 import { RowTranslateButton } from './row-translate-dialog';
 import { PageLoader } from '@/components/common/page-loader';
+import { DeleteDialog } from '@/components/common/delete-dialog';
 
 const ICON_PRESETS = [
     { name: 'calendar', Icon: Calendar, label: 'Calendar' },
@@ -100,6 +101,8 @@ export function FeaturesBuilderContent() {
     const [featureImageUrl, setFeatureImageUrl] = useState('');
 
     const isSaving = saveFeaturesMutation.isPending;
+    // Row waiting for the centre "Delete?" popup; nothing is sent until Delete is pressed.
+    const [pendingDelete, setPendingDelete] = useState<{ id: string | number; title: string } | null>(null);
     const [previewOpen, setPreviewOpen] = useState(false);
 
     // Load database features dynamically when query succeeds
@@ -386,7 +389,9 @@ export function FeaturesBuilderContent() {
                                                                 type="button"
                                                                 variant="outline"
                                                                 size="icon"
-                                                                onClick={() => handleDeleteFeature(item.id)}
+                                                                onClick={() => item.id && setPendingDelete({ id: item.id, title: item.title || 'This feature' })}
+                                                                disabled={deleteFeatureMutation.isPending}
+                                                                aria-label={`Delete ${item.title || 'feature'}`}
                                                                 className="h-8 w-8 rounded-lg p-0 text-rose-500 border-rose-200 hover:bg-rose-50 hover:border-rose-300 cursor-pointer"
                                                             >
                                                                 <Trash2 className="h-3.5 w-3.5" />
@@ -708,6 +713,17 @@ export function FeaturesBuilderContent() {
                     </div>
                 </DialogContent>
             </Dialog>
+            <DeleteDialog
+                open={pendingDelete !== null}
+                onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+                title="Delete feature?"
+                description={pendingDelete ? `"${pendingDelete.title}" will be removed. This cannot be undone.` : undefined}
+                isDeleting={deleteFeatureMutation.isPending}
+                onConfirm={() => {
+                    if (pendingDelete) handleDeleteFeature(pendingDelete.id);
+                    setPendingDelete(null);
+                }}
+            />
         </div>
     );
 }

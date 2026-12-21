@@ -77,19 +77,24 @@ export default function Studio({initialSchema=null,meta,categories=[],onSave,onP
  // A new theme has nothing saved yet: Save is on, and Publish saves the starter design first.
  const [savedOnce,setSavedOnce]=useState(!!initialSchema);
  const [screenId,setScreenId]=useState('home'),[selected,setSelected]=useState('hero-1'),[left,setLeft]=useState('components'),[right,setRight]=useState('style'),[query,setQuery]=useState(''),[device,setDevice]=useState('phone'),[zoom,setZoom]=useState(90),[stage,setStage]=useState('pre'),[mode,setMode]=useState('select'),[showGrid,setShowGrid]=useState(false),[preview,setPreview]=useState(false),[modal,setModal]=useState(null),[toast,setToast]=useState(''),[dirty,setDirty]=useState(false),[ready,setReady]=useState(false),[history,setHistory]=useState([]),[future,setFuture]=useState([]),[assets,setAssets]=useState([]),[newScreen,setNewScreen]=useState(''),[published,setPublished]=useState(null),[inspector,setInspector]=useState(true),[assetTarget,setAssetTarget]=useState(false);
+ // editSeq counts every edit. A save only clears "Unsaved changes" if no edit arrived
+ // while it was in flight; otherwise the newer edits stay unsaved and are saved next.
+ const editSeq=useRef(0);const [resaveQueued,setResaveQueued]=useState(false);
  const searchRef=useRef(null),fileRef=useRef(null),importRef=useRef(null),canvasRef=useRef(null),toastRef=useRef(null);
  const screen=doc.screens.find(s=>s.id===screenId)||doc.screens[0],w=screen.widgets.find(a=>a.id===selected);
  const deviceWidth=device==='phone'?350:device==='android'?380:540;
  function notify(t){setToast(t);clearTimeout(toastRef.current);toastRef.current=setTimeout(()=>setToast(''),3000)}
  useEffect(()=>{const urls=new Set();for(const sc of doc.screens)for(const v of sc.widgets)if(v.asset)urls.add(v.asset);setAssets([...urls].map(u=>({id:uid(),name:decodeURIComponent(u.split('/').pop()||'image'),url:u})));setScreenId(doc.screens[0].id);setSelected(doc.screens[0].widgets.find(x=>x.type==='hero')?.id||doc.screens[0].widgets[0]?.id||null);setReady(true)},[]);
+ // Edits made during a save: save them as soon as that save has finished.
+ useEffect(()=>{if(resaveQueued&&!saving){setResaveQueued(false);save()}},[resaveQueued,saving]);
  // Leaving with unsaved changes: the browser asks first.
  useEffect(()=>{const fn=e=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',fn);return()=>window.removeEventListener('beforeunload',fn)},[dirty]);
  
- function change(next){setHistory(h=>[...h.slice(-49),clone(doc)]);setFuture([]);setDoc(next);setDirty(true)}
+ function change(next){setHistory(h=>[...h.slice(-49),clone(doc)]);setFuture([]);setDoc(next);editSeq.current++;setDirty(true)}
  function updateScreen(p){change({...doc,screens:doc.screens.map(s=>s.id===screen.id?{...s,...p}:s)})}
  function patch(p){if(!w)return;updateScreen({widgets:screen.widgets.map(a=>a.id===w.id?{...a,...p}:a)})}
- function undo(){if(!history.length)return;setFuture(f=>[clone(doc),...f]);setDoc(history.at(-1));setHistory(h=>h.slice(0,-1));setDirty(true)}
- function redo(){if(!future.length)return;setHistory(h=>[...h,clone(doc)]);setDoc(future[0]);setFuture(f=>f.slice(1));setDirty(true)}
+ function undo(){if(!history.length)return;setFuture(f=>[clone(doc),...f]);setDoc(history.at(-1));setHistory(h=>h.slice(0,-1));editSeq.current++;setDirty(true)}
+ function redo(){if(!future.length)return;setHistory(h=>[...h,clone(doc)]);setDoc(future[0]);setFuture(f=>f.slice(1));editSeq.current++;setDirty(true)}
  function select(id){setSelected(id);setInspector(true)}
  function add(type,before){const n=make(type);let list=[...screen.widgets];const target=before?list.find(x=>x.id===before):w;if(target&&containers.includes(target.type)){n.parentId=target.id;before=null}else if(before&&target){n.parentId=target.parentId||null}let pos=before?list.findIndex(x=>x.id===before):list.findIndex(x=>x.type==='bottom'&&!x.parentId);if(pos<0)pos=list.length;list.splice(pos,0,n);updateScreen({widgets:list});select(n.id);setRight('style');notify('Added '+(all.find(x=>x[0]===type)?.[1]||type))}
  function remove(id=selected){if(!id)return;const ids=new Set([id]);for(let i=0;i<screen.widgets.length;i++)for(const v of screen.widgets)if(ids.has(v.parentId))ids.add(v.id);updateScreen({widgets:screen.widgets.filter(a=>!ids.has(a.id))});setSelected(null);notify('Component removed')}
@@ -98,7 +103,7 @@ export default function Studio({initialSchema=null,meta,categories=[],onSave,onP
  function drop(e,before){e.preventDefault();const type=e.dataTransfer.getData('component'),id=e.dataTransfer.getData('widget');if(type){add(type,before);return}if(id&&id!==before){const item=screen.widgets.find(x=>x.id===id);if(!item)return;let target=screen.widgets.find(x=>x.id===before);let parentId=target?(containers.includes(target.type)?target.id:target.parentId):null;let p=parentId;let seen=new Set();while(p){if(p===id||seen.has(p))return;seen.add(p);p=screen.widgets.find(x=>x.id===p)?.parentId}const a=screen.widgets.filter(x=>x.id!==id);let i=before?a.findIndex(x=>x.id===before):a.length;if(i<0)i=a.length;a.splice(i,0,{...item,parentId});updateScreen({widgets:a});select(id)}}
  function switchScreen(id){setScreenId(id);setSelected(null);setModal(null)}
  function createScreen(){if(!newScreen.trim())return;const s={id:uid(),name:newScreen.trim(),background:'#FFF9F5',widgets:[make('header')]};change({...doc,screens:[...doc.screens,s]});switchScreen(s.id);setNewScreen('');notify('Screen created')}
- async function save(){if(saving)return false;setSaving(true);try{const next=await onSave(schema,{name:doc.name,categoryId:doc.categoryId});if(next&&typeof next.version==='number')setDoc(d=>({...d,version:next.version}));setDirty(false);setSavedOnce(true);notify('Draft saved');return true}catch(e){notify(e?.message||'Could not save. Try again.');return false}finally{setSaving(false)}}
+ async function save(){if(saving)return false;const seq=editSeq.current;setSaving(true);try{const next=await onSave(schema,{name:doc.name,categoryId:doc.categoryId});if(next&&typeof next.version==='number')setDoc(d=>({...d,version:next.version}));setSavedOnce(true);if(editSeq.current===seq){setDirty(false);notify('Draft saved')}else{setResaveQueued(true);notify('Saved. Saving your newer changes…')}return true}catch(e){notify(e?.message||'Could not save. Try again.');return false}finally{setSaving(false)}}
  const schema=useMemo(()=>({schemaVersion:1,themeId:doc.themeId,themeName:doc.name,themeVersion:doc.version,category:doc.category,minAppVersion:'2.0.0',theme:{primaryColor:doc.primary,fontFamily:doc.font},screens:doc.screens.map(s=>({id:s.id,name:s.name,background:s.background,widgets:s.widgets.map(({id,type,parentId,binding,action,target,stage,visible,...style})=>({id,type,parentId:parentId||null,visible,dataSource:binding||null,visibility:{stage},action:{type:action,target:target||null},properties:style}))}))}),[doc]);
  const json=JSON.stringify(schema,null,2);
  function download(data,name){const u=URL.createObjectURL(new Blob([data],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}

@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { BuilderCountedInput, BuilderCountedTextarea } from '../../_components/builder-field';
 import { RowTranslateButton } from '../../_components/row-translate-dialog';
 import { ConfirmResetDialog } from '@/components/common/confirm-reset-dialog';
+import { DeleteDialog } from '@/components/common/delete-dialog';
 import { PageLoader } from '@/components/common/page-loader';
 import { cn } from '@/lib/utils';
 import { useCompanyContactCategories } from '@/hooks/useCompanyWebsiteBuilder';
@@ -57,6 +58,8 @@ export default function ContactCategoriesPage() {
     const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
     const [isSaving, setIsSaving] = useState(false);
+    // Row waiting for the centre "Delete?" popup; nothing is sent until Delete is pressed.
+    const [pendingDelete, setPendingDelete] = useState<CategoryRow | null>(null);
     const [savingLabel, setSavingLabel] = useState('Saving category...');
 
     const categories: CategoryRow[] = useMemo(
@@ -376,7 +379,9 @@ export default function ContactCategoriesPage() {
                                                     type="button"
                                                     variant="outline"
                                                     size="icon"
-                                                    onClick={() => handleDelete(cat)}
+                                                    onClick={() => setPendingDelete(cat)}
+                                                    disabled={isSaving}
+                                                    aria-label={`Delete ${cat.name}`}
                                                     className="h-8 w-8 rounded-lg p-0 text-red-500 border-red-200 hover:bg-red-50 hover:border-red-300"
                                                 >
                                                     <Trash2 className="h-3.5 w-3.5" />
@@ -403,6 +408,17 @@ export default function ContactCategoriesPage() {
                 open={resetDialogOpen}
                 onOpenChange={setResetDialogOpen}
                 onConfirm={handleResetForm}
+            />
+            <DeleteDialog
+                open={pendingDelete !== null}
+                onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+                title="Delete category?"
+                description={pendingDelete ? `"${pendingDelete.name}" will be removed. This cannot be undone.` : undefined}
+                isDeleting={isSaving}
+                onConfirm={() => {
+                    if (pendingDelete) void handleDelete(pendingDelete);
+                    setPendingDelete(null);
+                }}
             />
         </div>
     );

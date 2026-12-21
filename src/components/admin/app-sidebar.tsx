@@ -583,6 +583,75 @@ export function AppSidebar() {
     return true;
   });
 
+  // Show the page loader only for a plain left-click that navigates this tab.
+  // Ctrl/Cmd/Shift/Alt-click and middle-click open a new tab or window; this
+  // tab never navigates, so a loader here would stay stuck until refresh.
+  const handleNavClick = (e: React.MouseEvent, href?: string) => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (href && !pathname.startsWith(href.split("?")[0])) startLoading();
+  };
+
+  // Renders sub-menu items at any depth. A child that has its own children
+  // becomes a nested collapsible (e.g. Website Builder → Content Modules →
+  // FAQs → All FAQs); before this, third-level groups rendered as dead
+  // href="#" links and their pages were unreachable from the menu.
+  const subGroupClass = ["group/sub-collapsible", "group/sub2-collapsible", "group/sub3-collapsible"];
+  const subChevronClass = [
+    "group-data-[state=open]/sub-collapsible:rotate-180",
+    "group-data-[state=open]/sub2-collapsible:rotate-180",
+    "group-data-[state=open]/sub3-collapsible:rotate-180",
+  ];
+  const renderSubItems = (items: MenuItem[], depth: number): React.ReactNode =>
+    items.map((child) => {
+      const grandChildren = getVisibleChildren(child.children);
+      if (grandChildren.length > 0) {
+        const level = Math.min(depth - 1, subGroupClass.length - 1);
+        return (
+          <Collapsible
+            key={child.labelKey}
+            defaultOpen={isChildActive(grandChildren)}
+            className={subGroupClass[level]}
+          >
+            <SidebarMenuSubItem>
+              <CollapsibleTrigger asChild>
+                <SidebarMenuSubButton asChild className="cursor-pointer">
+                  <button type="button" className="w-full">
+                    <child.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t(child.labelKey)}</span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`ml-auto h-3 w-3 shrink-0 transition-transform ${subChevronClass[level]}`}
+                    />
+                  </button>
+                </SidebarMenuSubButton>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <SidebarMenuSub className="ml-2 border-l pl-2">
+                  {renderSubItems(grandChildren, depth + 1)}
+                </SidebarMenuSub>
+              </CollapsibleContent>
+            </SidebarMenuSubItem>
+          </Collapsible>
+        );
+      }
+      if (!child.href) return null;
+      return (
+        <SidebarMenuSubItem key={child.labelKey}>
+          <SidebarMenuSubButton asChild isActive={isActive(child.href)}>
+            <Link
+              href={child.href}
+              onClick={(e) => handleNavClick(e, child.href)}
+              className="flex items-center gap-2"
+            >
+              <child.icon className={depth > 1 ? "h-3.5 w-3.5 shrink-0" : "h-4 w-4 shrink-0"} aria-hidden="true" />
+              <span className="truncate">{t(child.labelKey)}</span>
+            </Link>
+          </SidebarMenuSubButton>
+        </SidebarMenuSubItem>
+      );
+    });
+
   return (
     <>
       <Sidebar>
@@ -650,68 +719,7 @@ export function AppSidebar() {
                           </CollapsibleTrigger>
                           <CollapsibleContent>
                             <SidebarMenuSub>
-                              {visibleChildren.map((child) => {
-                                const grandChildren = getVisibleChildren(child.children);
-                                if (grandChildren.length > 0) {
-                                  // 2nd level collapsible
-                                  return (
-                                    <Collapsible
-                                      key={child.labelKey}
-                                      defaultOpen={isChildActive(grandChildren)}
-                                      className="group/sub-collapsible"
-                                    >
-                                      <SidebarMenuSubItem>
-                                        <CollapsibleTrigger asChild>
-                                          <SidebarMenuSubButton className="cursor-pointer">
-                                            <child.icon className="h-4 w-4 shrink-0" />
-                                            <span className="truncate">{t(child.labelKey)}</span>
-                                            <ChevronDown className="ml-auto h-3 w-3 transition-transform group-data-[state=open]/sub-collapsible:rotate-180" />
-                                          </SidebarMenuSubButton>
-                                        </CollapsibleTrigger>
-                                        <CollapsibleContent>
-                                          <SidebarMenuSub className="ml-2 border-l pl-2">
-                                            {grandChildren.map((grand) => (
-                                              <SidebarMenuSubItem key={grand.labelKey}>
-                                                <SidebarMenuSubButton asChild isActive={isActive(grand.href)}>
-                                                  <Link
-                                                    href={grand.href || '#'}
-                                                    onClick={() => {
-                                                      if (grand.href && !pathname.startsWith(grand.href)) startLoading();
-                                                    }}
-                                                    className="flex items-center gap-2"
-                                                  >
-                                                    <grand.icon className="h-3.5 w-3.5 shrink-0" />
-                                                    <span className="truncate">{t(grand.labelKey)}</span>
-                                                  </Link>
-                                                </SidebarMenuSubButton>
-                                              </SidebarMenuSubItem>
-                                            ))}
-                                          </SidebarMenuSub>
-                                        </CollapsibleContent>
-                                      </SidebarMenuSubItem>
-                                    </Collapsible>
-                                  );
-                                }
-                                return (
-                                  <SidebarMenuSubItem key={child.labelKey}>
-                                    <SidebarMenuSubButton
-                                      asChild
-                                      isActive={isActive(child.href)}
-                                    >
-                                      <Link
-                                        href={child.href || "#"}
-                                        onClick={() => {
-                                          if (child.href && !pathname.startsWith(child.href)) startLoading();
-                                        }}
-                                        className="flex items-center gap-2"
-                                      >
-                                        <child.icon className="h-4 w-4 shrink-0" />
-                                        <span className="truncate">{t(child.labelKey)}</span>
-                                      </Link>
-                                    </SidebarMenuSubButton>
-                                  </SidebarMenuSubItem>
-                                );
-                              })}
+                              {renderSubItems(visibleChildren, 1)}
                             </SidebarMenuSub>
                           </CollapsibleContent>
                         </SidebarMenuItem>
@@ -724,9 +732,7 @@ export function AppSidebar() {
                       <SidebarMenuButton asChild isActive={isActive(item.href)}>
                         <Link
                           href={item.href || "#"}
-                          onClick={() => {
-                            if (item.href && !pathname.startsWith(item.href)) startLoading();
-                          }}
+                          onClick={(e) => handleNavClick(e, item.href)}
                           className="flex items-center gap-2"
                         >
                           <item.icon className="h-4 w-4 shrink-0" />

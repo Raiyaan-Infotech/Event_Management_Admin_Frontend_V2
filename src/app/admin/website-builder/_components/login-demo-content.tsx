@@ -24,6 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCompanyThemeSettings } from '@/hooks/useCompanyWebsiteBuilder';
 import { ConfirmResetDialog } from '@/components/common/confirm-reset-dialog';
+import { NotConnectedNote } from '@/components/common/not-connected-note';
 import { parseThemeColors } from '@/components/company-website-preview/sections/preview-shared';
 import {
     LoginDemoSection,
@@ -142,11 +143,11 @@ export function LoginDemoContent({ initialPageSlug = 'home' }: LoginDemoContentP
     const handleApply = async () => {
         setIsSaving(true);
         try {
-            // Save to localStorage for instant UI persistence
+            // Kept in this browser only (localStorage): there is no server API for
+            // this choice yet, so the live website does not use it. Say so honestly.
             localStorage.setItem(storageKey, selectedVariant);
             setAppliedVariant(selectedVariant);
-            await new Promise((resolve) => setTimeout(resolve, 500));
-            toast.success(`Login & Demo block applied to ${currentPageConfig.title}!`);
+            toast.info(`Applied in this browser only. The live ${currentPageConfig.title} page is not linked yet.`);
         } catch (err: any) {
             toast.error('Failed to apply Login & Demo block');
         } finally {
@@ -194,6 +195,8 @@ export function LoginDemoContent({ initialPageSlug = 'home' }: LoginDemoContentP
                     </Button>
                 </div>
             </div>
+
+            <NotConnectedNote detail="Your choice here is kept in this browser only. It is not saved to the server, so the live website and other admins do not see it." />
 
             {/* Selection Box & Apply Button */}
             <Card className="border-border shadow-sm">

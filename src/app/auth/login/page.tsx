@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -34,17 +34,6 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
-  // Clear browser autofill on mount
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const emailInput = document.getElementById('email') as HTMLInputElement;
-      const passwordInput = document.getElementById('password') as HTMLInputElement;
-      if (emailInput && emailInput.value) emailInput.value = '';
-      if (passwordInput && passwordInput.value) passwordInput.value = '';
-    }, 100);
-    return () => clearTimeout(timer);
-  }, []);
-
   const adminLogoUrl = publicSettings?.site_logo_url || publicSettings?.logo_url || "";
   const adminTitle = publicSettings?.admin_title || publicSettings?.site_title || "Admin Login";
   const backgroundImage = publicSettings?.login_background_url || (publicSettings?.login_background_urls ? publicSettings.login_background_urls.split(",")[0] : "");
@@ -58,7 +47,7 @@ export default function LoginPage() {
   };
 
   const showLoader = loginMutation.isPending || isRedirecting;
-  const loaderText = isRedirecting ? "Preparing your dashboard..." : "Signing in...";
+  const loaderText = isRedirecting ? "Preparing your dashboard…" : "Signing in…";
 
   return (
     <>
@@ -106,7 +95,7 @@ export default function LoginPage() {
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" autoComplete="off">
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
               {/* Email Field */}
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-gray-700 text-sm font-medium">
@@ -116,7 +105,8 @@ export default function LoginPage() {
                   id="email"
                   type="email"
                   placeholder="admin@example.com"
-                  autoComplete="new-password"
+                  autoComplete="username"
+                  spellCheck={false}
                   className="bg-gray-50 border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:ring-indigo-500"
                   {...register("email")}
                 />
@@ -135,7 +125,7 @@ export default function LoginPage() {
                     id="password"
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
-                    autoComplete="new-password"
+                    autoComplete="current-password"
                     className="bg-gray-50 border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:ring-indigo-500 pr-10"
                     {...register("password")}
                   />
@@ -143,8 +133,9 @@ export default function LoginPage() {
                     type="button"
                     className="absolute right-0 top-0 h-full px-3 text-gray-400 hover:text-gray-600 transition-colors"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </button>
                 </div>
                 {errors.password && (
@@ -171,16 +162,9 @@ export default function LoginPage() {
                 Sign In
               </Button>
 
-              {/* Register Link */}
-              <p className="text-sm text-center text-gray-500">
-                Don&apos;t have an account?{" "}
-                <Link
-                  href="/auth/register"
-                  className="text-indigo-600 hover:text-indigo-500 font-medium"
-                >
-                  Register
-                </Link>
-              </p>
+              {/* No "Register" link: admin self-sign-up is switched off on the server
+                  (POST /auth/register is not mounted), so that page could only fail.
+                  Admin accounts are created by a Super Admin under Platform → Users. */}
             </form>
           </div>
         </div>

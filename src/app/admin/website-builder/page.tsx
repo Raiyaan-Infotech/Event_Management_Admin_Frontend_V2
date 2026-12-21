@@ -17,7 +17,6 @@ import {
     Lock,
     Pencil,
     RotateCcw,
-    Save,
     Sliders,
     Sparkles,
 } from 'lucide-react';
@@ -26,6 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { NotConnectedNote } from '@/components/common/not-connected-note';
 
 interface UIBlock {
     id: string;
@@ -154,7 +154,6 @@ const INITIAL_BLOCKS: UIBlock[] = [
 
 export default function UIBlocksHubPage() {
     const [blocks, setBlocks] = useState<UIBlock[]>(INITIAL_BLOCKS);
-    const [isSaving, setIsSaving] = useState(false);
 
     const moveBlock = (index: number, direction: 'up' | 'down') => {
         const newBlocks = [...blocks];
@@ -194,14 +193,6 @@ export default function UIBlocksHubPage() {
         );
     };
 
-    const handleSaveOrder = () => {
-        setIsSaving(true);
-        setTimeout(() => {
-            setIsSaving(false);
-            toast.success('UI Block order and visibility layout saved successfully!');
-        }, 600);
-    };
-
     const handleResetDefault = () => {
         setBlocks(INITIAL_BLOCKS);
         toast.info('UI Block layout reset to standard defaults.');
@@ -222,11 +213,10 @@ export default function UIBlocksHubPage() {
                     <Button variant="outline" size="sm" onClick={handleResetDefault} className="gap-2">
                         <RotateCcw className="h-4 w-4" /> Reset Layout
                     </Button>
-                    <Button size="sm" onClick={handleSaveOrder} disabled={isSaving} className="gap-2">
-                        <Save className="h-4 w-4" /> {isSaving ? 'Saving Order...' : 'Save Block Layout'}
-                    </Button>
                 </div>
             </div>
+            {/* Save hidden: no block-order API yet (owner to decide). */}
+            <NotConnectedNote what="Block order and show/hide changes on this page" />
 
             {/* Overview Stats */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

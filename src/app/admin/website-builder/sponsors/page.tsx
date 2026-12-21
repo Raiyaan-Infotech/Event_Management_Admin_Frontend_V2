@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { BuilderCountedInput } from '../_components/builder-field';
 import { RowTranslateButton } from '../_components/row-translate-dialog';
 import { ConfirmResetDialog } from '@/components/common/confirm-reset-dialog';
+import { DeleteDialog } from '@/components/common/delete-dialog';
 import { PageLoader } from '@/components/common/page-loader';
 import { useCompanySponsors } from '@/hooks/useCompanyWebsiteBuilder';
 
@@ -86,6 +87,8 @@ export default function PortfolioSponsorsPage() {
     // converts `data:image/...` payloads into stored media on save.
     const [draftLogo, setDraftLogo] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    // Row waiting for the centre "Delete?" popup; nothing is sent until Delete is pressed.
+    const [pendingDelete, setPendingDelete] = useState<SponsorRow | null>(null);
     const [savingLabel, setSavingLabel] = useState('Saving Sponsors...');
     const [previewOpen, setPreviewOpen] = useState(false);
     const [resetDialogOpen, setResetDialogOpen] = useState(false);
@@ -373,7 +376,9 @@ export default function PortfolioSponsorsPage() {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() => handleDelete(sponsor)}
+                                            onClick={() => setPendingDelete(sponsor)}
+                                            disabled={isSaving}
+                                            aria-label={`Delete ${sponsor.name}`}
                                             className="h-7 w-7 text-slate-500 hover:text-rose-600 hover:bg-rose-50"
                                         >
                                             <Trash2 className="h-3.5 w-3.5" />
@@ -442,6 +447,17 @@ export default function PortfolioSponsorsPage() {
                 open={resetDialogOpen}
                 onOpenChange={setResetDialogOpen}
                 onConfirm={handleReset}
+            />
+            <DeleteDialog
+                open={pendingDelete !== null}
+                onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+                title="Delete sponsor?"
+                description={pendingDelete ? `"${pendingDelete.name}" will be removed. This cannot be undone.` : undefined}
+                isDeleting={isSaving}
+                onConfirm={() => {
+                    if (pendingDelete) void handleDelete(pendingDelete);
+                    setPendingDelete(null);
+                }}
             />
         </div>
     );

@@ -32,6 +32,7 @@ import { RowTranslateButton } from './row-translate-dialog';
 import { useSectionTranslation, handleTranslationSave } from '@/hooks/useSectionTranslation';
 import { TranslationSideCard } from './translation-side-card';
 import { TranslationModeBanner } from './translation-mode-banner';
+import { DeleteDialog } from '@/components/common/delete-dialog';
 
 interface Testimonial {
     id: string;
@@ -111,6 +112,9 @@ export function TestimonialsContent() {
     const [activePreviewIndex, setActivePreviewIndex] = useState(0);
     const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
     const [isAddingTestimonial, setIsAddingTestimonial] = useState(false);
+    const [isDeletingTestimonial, setIsDeletingTestimonial] = useState(false);
+    // Row waiting for the centre "Delete?" popup; nothing is sent until Delete is pressed.
+    const [pendingDelete, setPendingDelete] = useState<Testimonial | null>(null);
     const [previewOpen, setPreviewOpen] = useState(false);
 
     const isSaving = isSavingTestimonials || isUploadingPhoto || isAddingTestimonial;
@@ -209,6 +213,8 @@ export function TestimonialsContent() {
     };
 
     const handleDeleteTestimonial = async (testimonial: Testimonial) => {
+        if (isDeletingTestimonial) return;
+        setIsDeletingTestimonial(true);
         try {
             await removeTestimonial(Number(testimonial.id));
             if (testimonial.id === editingId) {
@@ -217,6 +223,8 @@ export function TestimonialsContent() {
             }
         } catch (err: any) {
             toast.error(err?.message || 'Failed to remove testimonial');
+        } finally {
+            setIsDeletingTestimonial(false);
         }
     };
 
@@ -276,7 +284,7 @@ export function TestimonialsContent() {
                     <Button variant="outline" size="sm" className="h-8 px-3 text-xs font-semibold text-slate-600 border-slate-200 hover:bg-slate-50">
                         <HelpCircle className="h-3.5 w-3.5 text-slate-400 mr-1" /> How It Works
                     </Button>
-                    <Button variant="outline" size="sm" disabled={isTranslationMode} onClick={() => handleDeleteTestimonial(activeItem)} className="h-8 px-3 text-xs font-semibold text-rose-600 border-rose-200 hover:bg-rose-50">
+                    <Button variant="outline" size="sm" disabled={isTranslationMode || isDeletingTestimonial} onClick={() => { if (activeItem.id) setPendingDelete(activeItem); }} className="h-8 px-3 text-xs font-semibold text-rose-600 border-rose-200 hover:bg-rose-50">
                         Delete
                     </Button>
                     <Button
@@ -552,7 +560,9 @@ export function TestimonialsContent() {
                                                             type="button"
                                                             variant="ghost"
                                                             size="icon"
-                                                            onClick={() => handleDeleteTestimonial(t)}
+                                                            onClick={() => setPendingDelete(t)}
+                                                            disabled={isDeletingTestimonial}
+                                                            aria-label={`Delete testimonial from ${t.customerName}`}
                                                             className="h-7 w-7 text-slate-500 hover:text-rose-600 hover:bg-rose-50"
                                                         >
                                                             <Trash2 className="h-3.5 w-3.5" />
@@ -667,6 +677,17 @@ export function TestimonialsContent() {
                     </div>
                 </DialogContent>
             </Dialog>
+            <DeleteDialog
+                open={pendingDelete !== null}
+                onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+                title="Delete testimonial?"
+                description={pendingDelete ? `"${pendingDelete.customerName}" will be removed. This cannot be undone.` : undefined}
+                isDeleting={isDeletingTestimonial}
+                onConfirm={() => {
+                    if (pendingDelete) void handleDeleteTestimonial(pendingDelete);
+                    setPendingDelete(null);
+                }}
+            />
         </div>
     );
 }

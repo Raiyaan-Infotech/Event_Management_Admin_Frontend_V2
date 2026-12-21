@@ -52,11 +52,14 @@ import { useTranslation } from "@/hooks/use-translation";
 import type { TranslationKey, Language } from "@/types";
 import { PermissionGuard } from "@/components/guards/permission-guard";
 import { PageLoader } from '@/components/common/page-loader';
+import { DeleteDialog } from "@/components/common/delete-dialog";
 import { TablePagination } from "@/components/common/table-pagination";
 
 export function TranslationsContent() {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
+  // Key waiting for the centre "Delete?" popup; nothing is sent until Delete is pressed.
+  const [pendingDeleteKey, setPendingDeleteKey] = useState<{ id: number; key: string } | null>(null);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [groupFilter, setGroupFilter] = useState<string>("all");
@@ -146,9 +149,7 @@ export function TranslationsContent() {
   };
 
   const handleDeleteKey = (id: number) => {
-    if (confirm("Are you sure you want to delete this translation key?")) {
-      deleteKeyMutation.mutate(id);
-    }
+    deleteKeyMutation.mutate(id);
   };
 
   const handleRetranslate = (id: number) => {
@@ -523,7 +524,8 @@ export function TranslationsContent() {
                                 variant="destructive-outline"
                                 size="icon"
                                 className="h-8 w-8"
-                                onClick={() => handleDeleteKey(key.id)}
+                                onClick={() => setPendingDeleteKey({ id: key.id, key: key.key })}
+                                aria-label={`Delete translation key ${key.key}`}
                                 isLoading={deleteKeyMutation.isPending}
                                 title={t('common.delete', 'Delete')}
                               >
@@ -604,6 +606,17 @@ export function TranslationsContent() {
             </Dialog>
           </div>
         )}
+        <DeleteDialog
+          open={pendingDeleteKey !== null}
+          onOpenChange={(open) => { if (!open) setPendingDeleteKey(null); }}
+          title="Delete translation key?"
+          description={pendingDeleteKey ? `"${pendingDeleteKey.key}" and all its translations will be removed. This cannot be undone.` : undefined}
+          isDeleting={deleteKeyMutation.isPending}
+          onConfirm={() => {
+            if (pendingDeleteKey) handleDeleteKey(pendingDeleteKey.id);
+            setPendingDeleteKey(null);
+          }}
+        />
       </>
     </PermissionGuard>
   );

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowLeft, Trash2, RefreshCw, Database, FileText, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, Database, FileText, Image as ImageIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { toast } from "@/lib/toast";
+import { NotConnectedNote } from "@/components/common/not-connected-note";
 import { PermissionGuard } from "@/components/guards/permission-guard";
 
 interface CacheItem {
@@ -19,7 +18,6 @@ interface CacheItem {
   label: string;
   description: string;
   icon: React.ElementType;
-  size: string;
 }
 
 const cacheItems: CacheItem[] = [
@@ -28,75 +26,48 @@ const cacheItems: CacheItem[] = [
     label: "Application Cache",
     description: "Cached application data, compiled views, and framework cache",
     icon: Database,
-    size: "12.4 MB",
   },
   {
     id: "config",
     label: "Configuration Cache",
     description: "Compiled configuration files for faster loading",
     icon: FileText,
-    size: "256 KB",
   },
   {
     id: "views",
     label: "View Cache",
     description: "Compiled template and view files",
     icon: FileText,
-    size: "4.2 MB",
   },
   {
     id: "images",
     label: "Image Cache",
     description: "Cached thumbnails and optimized images",
     icon: ImageIcon,
-    size: "89.7 MB",
   },
 ];
 
 export function CacheContent() {
-  const [clearing, setClearing] = useState<string | null>(null);
-
-  const handleClear = async (id: string) => {
-    setClearing(id);
-    // Simulate cache clearing
-    setTimeout(() => {
-      setClearing(null);
-      toast.success(`${cacheItems.find(c => c.id === id)?.label} cleared successfully`);
-    }, 1000);
-  };
-
-  const handleClearAll = () => {
-    setClearing("all");
-    setTimeout(() => {
-      setClearing(null);
-      toast.success("All caches cleared successfully");
-    }, 1500);
-  };
-
+  // The Clear buttons used to wait a second and say "cleared successfully" while no
+  // server cache was touched, next to made-up sizes. Hidden until a cache API exists.
   return (
     <PermissionGuard minLevel={100}>
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Link href="/admin/platform">
-          <Button variant="ghost" size="icon">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </Link>
+        <Button variant="ghost" size="icon" asChild>
+          <Link href="/admin/platform" aria-label="Back to Platform">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Button>
         <div className="flex-1">
           <h1 className="text-2xl sm:text-3xl font-bold">Cache Manager</h1>
           <p className="text-muted-foreground mt-1">
             Manage and clear application caches
           </p>
         </div>
-        <Button
-          variant="destructive"
-          onClick={handleClearAll}
-          disabled={clearing !== null}
-        >
-          <Trash2 className="mr-2 h-4 w-4" />
-          {clearing === "all" ? "Clearing..." : "Clear All Cache"}
-        </Button>
       </div>
+
+      <NotConnectedNote detail="Clearing server caches is not linked to the server yet, so the Clear buttons are hidden. Nothing on this page changes the live system." />
 
       <div className="grid gap-4">
         {cacheItems.map((item) => {
@@ -112,18 +83,6 @@ export function CacheContent() {
                     <p className="font-medium">{item.label}</p>
                     <p className="text-sm text-muted-foreground">{item.description}</p>
                   </div>
-                </div>
-                <div className="flex items-center gap-4">
-                  <span className="text-sm text-muted-foreground">{item.size}</span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleClear(item.id)}
-                    disabled={clearing !== null}
-                  >
-                    <RefreshCw className={`mr-2 h-4 w-4 ${clearing === item.id ? "animate-spin" : ""}`} />
-                    {clearing === item.id ? "Clearing..." : "Clear"}
-                  </Button>
                 </div>
               </CardContent>
             </Card>

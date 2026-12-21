@@ -2,7 +2,6 @@
 
 import { useState, useRef } from 'react';
 import {
-    Save,
     Upload,
     Trash2,
     Plus,
@@ -25,7 +24,7 @@ import {
 import { BuilderCountedInput } from './builder-field';
 import { ConfirmResetDialog } from '@/components/common/confirm-reset-dialog';
 import { cn } from '@/lib/utils';
-import { PageLoader } from '@/components/common/page-loader';
+import { NotConnectedNote } from '@/components/common/not-connected-note';
 
 interface GalleryImage {
     id: string;
@@ -39,7 +38,6 @@ export function GalleryContent() {
     const [eventType, setEventType] = useState('wedding');
     const [city, setCity] = useState('New York, USA');
     const [activeFilter, setActiveFilter] = useState('All');
-    const [isSaving, setIsSaving] = useState(false);
     const [previewOpen, setPreviewOpen] = useState(false);
     const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
@@ -74,20 +72,12 @@ export function GalleryContent() {
         }));
 
         setImages((prev) => [...prev, ...newImgs]);
-        toast.success(`Uploaded ${files.length} gallery image(s).`);
+        toast.info(`Added ${files.length} image(s) to this preview. Not saved: this page is not connected yet.`);
     };
 
     const handleRemoveImage = (id: string) => {
         setImages((prev) => prev.filter((img) => img.id !== id));
-        toast.success('Image removed from gallery.');
-    };
-
-    const handleSave = () => {
-        setIsSaving(true);
-        setTimeout(() => {
-            setIsSaving(false);
-            toast.success('Gallery saved successfully!');
-        }, 600);
+        toast.info('Image removed from this preview.');
     };
 
     const handleReset = () => {
@@ -109,7 +99,6 @@ export function GalleryContent() {
 
     return (
         <div className="space-y-5">
-            <PageLoader open={isSaving} text="Saving Gallery..." />
             {/* Header Bar */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
                 <div>
@@ -132,11 +121,10 @@ export function GalleryContent() {
                     <Button type="button" variant="outline" size="sm" onClick={() => setResetDialogOpen(true)} className="h-8 text-xs gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50 font-semibold">
                         <RotateCcw className="h-3.5 w-3.5 text-rose-500" /> Reset
                     </Button>
-                    <Button type="button" size="sm" onClick={handleSave} disabled={isSaving} className="h-8 text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold">
-                        <Save className="h-3.5 w-3.5" /> {isSaving ? 'Saving...' : 'Save Gallery'}
-                    </Button>
                 </div>
             </div>
+            {/* Save hidden: no gallery-images API yet (owner to decide). */}
+            <NotConnectedNote what="Gallery images and settings on this page" />
 
             {/* Main Workspace (6+6 Cols) */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6">

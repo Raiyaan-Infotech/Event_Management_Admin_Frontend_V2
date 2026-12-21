@@ -114,7 +114,10 @@ export default function AppStudioBuilderPage() {
     };
 
     return (
-        <div className="ei-app-studio -m-3 sm:-m-4 md:-m-5" style={{ '--ei-studio-height': 'calc(100dvh - 64px)' } as React.CSSProperties}>
+        // The negative margins cancel the admin layout's page padding. They sit on an outer
+        // wrapper because studio.scoped.css sets `.ei-app-studio{margin:0}`, which overrode them.
+        <div className="-m-3 sm:-m-4 md:-m-5">
+        <div className="ei-app-studio" style={{ '--ei-studio-height': 'calc(100dvh - 64px)' } as React.CSSProperties}>
             <AppStudio
                 key={design.id}
                 initialSchema={design.draft}
@@ -125,6 +128,7 @@ export default function AppStudioBuilderPage() {
                 onUploadAsset={onUploadAsset}
                 onBack={() => router.push('/admin/app-studio')}
             />
+        </div>
         </div>
     );
 }

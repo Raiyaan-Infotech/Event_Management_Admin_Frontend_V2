@@ -9,3 +9,67 @@
 /* Admin portal (2026-12-18): long theme names stay on one line. */
 .ei-app-studio .project{min-width:0;flex:0 1 auto}
 .ei-app-studio .project strong{display:flex;align-items:center;gap:4px;max-width:280px;min-width:0}.ei-app-studio .project strong svg{flex:none}.ei-app-studio .project-name,.ei-app-studio .project small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.ei-app-studio .project small{max-width:280px}.ei-app-studio .project>div:last-child{min-width:0}
+/* Asset library (2026-12-22): palette colours, icon picker, import check. */
+.ei-app-studio .role-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.ei-app-studio .role-row button{width:22px;height:22px;border-radius:50%;border:1px solid #c9cbd8;padding:0}.ei-app-studio .role-row button.chosen{outline:2px solid var(--accent);outline-offset:2px}
+.ei-app-studio .icon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(32px,1fr));gap:4px;max-height:176px;overflow:auto;margin-top:6px;border:1px solid var(--border);border-radius:8px;padding:5px}.ei-app-studio .icon-grid button{height:32px;border:1px solid transparent;background:none;border-radius:6px;display:grid;place-items:center;padding:0}.ei-app-studio .icon-grid button:hover{background:var(--accent-light)}.ei-app-studio .icon-grid button.chosen{border-color:var(--accent);background:var(--accent-light);color:var(--accent)}
+.ei-app-studio .font-icon{display:inline-block;line-height:1;font-weight:400;font-style:normal}.ei-app-studio .with-icon{display:inline-flex;align-items:center;gap:6px}
+.ei-app-studio .image-pick{display:flex;align-items:center;gap:8px}.ei-app-studio .image-pick img{width:38px;height:38px;object-fit:cover;border-radius:6px}
+.ei-app-studio .theme-head{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.ei-app-studio .theme-head a{color:var(--accent);font-size:13px;text-decoration:underline}
+.ei-app-studio .palette-strip{display:flex;height:22px;border-radius:7px;overflow:hidden;border:1px solid var(--border)}.ei-app-studio .palette-strip span{flex:1}
+.ei-app-studio .planned-tag{display:inline-block;background:#fff1d6;color:#7a4b00;border-radius:4px;padding:1px 5px;font-size:10px;width:fit-content}
+.ei-app-studio .json-input{width:100%;height:220px;resize:vertical;border:1px solid var(--border);border-radius:8px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px}.ei-app-studio .json-input:focus-visible{outline:2px solid #9a83f4}
+.ei-app-studio .check-box{margin-top:10px;border:1px solid var(--border);background:#f8f8fb;border-radius:8px;padding:10px 12px;font-size:13px;max-height:200px;overflow:auto}.ei-app-studio .check-box ul{margin:6px 0 0;padding-left:18px;list-style:disc}.ei-app-studio .check-box li{margin:3px 0;overflow-wrap:anywhere}.ei-app-studio .check-box p{margin:4px 0 0}.ei-app-studio .check-box.problem{background:#fdf0ef;border-color:#efc4c0;color:#8c1d18}.ei-app-studio .check-box.good{background:#edf8f1;border-color:#b9dfc8;color:#14532d}
+.ei-app-studio .theme-fields>*{flex-shrink:0}
+.ei-app-studio .color-control input.role-name:not([type=color]):not([type=range]){text-transform:none}
+/* Layout pieces of 2026-12-22 (studio-parts.jsx). --page-edge: the phone's side padding, which edge-to-edge pieces cancel. */
+.ei-app-studio .phone-body{--page-edge:12px;--under-status:30px;display:flow-root}
+.ei-app-studio .preview-phone{--page-edge:13px;--under-status:35px;position:relative}
+.ei-app-studio .statusbar{z-index:4;pointer-events:none}
+.ei-app-studio .phone-widget.edge{width:calc(100% + 2*var(--page-edge))!important;max-width:none;margin-left:calc(var(--page-edge)*-1);margin-right:calc(var(--page-edge)*-1)}
+.ei-app-studio .phone-widget.floating{position:absolute;top:8px;left:16px;right:16px;z-index:5;pointer-events:none}
+.ei-app-studio .phone-widget.floating .part-round{pointer-events:auto}
+.ei-app-studio .preview-phone .phone-widget.floating{top:43px}
+.ei-app-studio .phone-body:has(>.phone-widget.pinned){padding-bottom:76px}
+.ei-app-studio .phone-body>.phone-widget.pinned{position:absolute;bottom:0;left:0;width:100%!important;margin-left:0;z-index:4}
+.ei-app-studio .preview-phone>.phone-widget.pinned{position:sticky;bottom:-12px;z-index:4}
+.ei-app-studio .part-hero{position:absolute;inset:0;overflow:hidden}
+.ei-app-studio .part-hero-photo,.ei-app-studio .part-hero-line{position:absolute;inset:0;width:100%;height:100%}
+.ei-app-studio .part-hero-photo img,.ei-app-studio .part-venue-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.ei-app-studio .part-hero-shade{position:absolute;inset:0 0 auto;height:78px;background:linear-gradient(color-mix(in srgb,var(--shade) 60%,transparent),color-mix(in srgb,var(--shade) 50%,transparent) 38%,transparent)}
+.ei-app-studio .part-hero-fade{position:absolute;left:0;right:0;bottom:-1px;height:24%}
+.ei-app-studio .part-hero-words{position:absolute;top:38px;bottom:24px;display:flex;flex-direction:column;justify-content:center;text-align:center;font-size:12.5px;font-weight:500;line-height:1.35}
+.ei-app-studio .part-heart{display:flex;align-items:center;gap:7px;margin:11px 0;width:100%}
+.ei-app-studio .part-heart i{flex:1;height:1px;background:currentColor}
+.ei-app-studio .part-hero-venue{display:flex;justify-content:center;align-items:flex-start;gap:4px;margin-top:5px}
+.ei-app-studio .part-pill{position:absolute;top:-18px;left:50%;transform:translateX(-50%);height:36px;padding:0 20px;border-radius:18px;display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;white-space:nowrap;max-width:92%}
+.ei-app-studio .part-count{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
+.ei-app-studio .part-count b{display:block;line-height:1.15;font-variant-numeric:tabular-nums}
+.ei-app-studio .part-count span{display:block;font-weight:500;margin-top:2px}
+.ei-app-studio .part-venue{position:relative;display:flex;align-items:center;text-align:left}
+.ei-app-studio .part-venue-photo{position:absolute;width:44%;overflow:hidden}
+.ei-app-studio .part-venue-words{position:relative;display:flex;align-items:center;gap:10px;width:100%}
+.ei-app-studio .part-venue-words>div{flex:1;min-width:0}
+.ei-app-studio .part-venue-words b{display:block;font-size:16px;font-weight:600;margin-bottom:4px}
+.ei-app-studio .part-venue-words div span{display:block;font-size:12.5px;font-weight:500;line-height:1.35}
+.ei-app-studio .part-title{display:flex;align-items:center;gap:16px;text-align:center}
+.ei-app-studio .part-title i{flex:1}
+.ei-app-studio .part-menu{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:84px;padding:10px 4px;font-size:13px;font-weight:500;text-align:center}
+.ei-app-studio .part-menu-icon{width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
+.ei-app-studio .part-bottom{display:flex;justify-content:space-around;text-align:center}
+.ei-app-studio .part-bottom>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}
+.ei-app-studio .part-bottom>div{justify-content:center}
+.ei-app-studio .part-raised{height:44px;width:44px;border-radius:50%;display:grid;place-items:center;margin-bottom:-2px}
+.ei-app-studio .part-bottom i{height:3px;width:44px;border-radius:2px}
+.ei-app-studio .part-round{position:absolute;top:0;border-radius:50%;display:grid;place-items:center}
+.ei-app-studio .icon-open{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;border:1px solid #dfe1eb;border-radius:6px;background:#fff;color:#373b50;padding:0 9px;font-size:12px;text-align:left}
+.ei-app-studio .icon-open span:not(.font-icon){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ei-app-studio .item-box{border:1px solid var(--border);border-radius:8px;padding:10px;margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.ei-app-studio .item-box legend{font-weight:600;padding:0 4px}
+.ei-app-studio .item-box label{display:flex;flex-direction:column;gap:4px}
+.ei-app-studio .item-box label.check{flex-direction:row;align-items:center;gap:8px}
+.ei-app-studio .item-box label.check input:not([type=color]):not([type=range]){width:16px;height:16px;padding:0;flex:none;accent-color:var(--accent)}
+.ei-app-studio .item-tools{display:flex;justify-content:flex-end;gap:4px}
+.ei-app-studio .menu-list{display:flex;flex-direction:column;gap:6px}
+.ei-app-studio .menu-list>div{display:flex;flex-direction:column;gap:4px}
+.ei-app-studio .linked-note{display:flex;align-items:center;gap:8px;flex:none;padding:7px 20px;background:#fff8e6;border-bottom:1px solid #f1dfae;color:#6d5310;font-size:12.5px;line-height:1.4}
+.ei-app-studio .linked-note svg{flex:none}

@@ -169,6 +169,9 @@ const api = {
         const response = await apiClient.patch(`${PATH}/${id}/default`);
         return response.data.data?.homeScreenTemplate ?? response.data.data;
     },
+    /** The theme's App Studio design; the server makes it on the first call. */
+    openDesign: async (id: number): Promise<{ app_studio_theme_id: number; created: boolean }> =>
+        (await apiClient.post(`${PATH}/${id}/design`)).data.data,
     assignedEvents: async (id: number | string, params?: Record<string, unknown>): Promise<AssignedEventsResult> => {
         const response = await apiClient.get(`${PATH}/${id}/events`, { params });
         return response.data.data;
@@ -260,6 +263,20 @@ export function useSetDefaultHomeScreenTemplate(onSuccess?: () => void) {
             onSuccess?.();
         },
         onError: onError(queryClient, 'update'),
+    });
+}
+
+/** Edit Theme: `onOpen` gets the id of the theme's App Studio design. */
+export function useOpenThemeDesign(onOpen: (designId: number) => void) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: api.openDesign,
+        onSuccess: ({ app_studio_theme_id }) => {
+            // The design's name may have just followed the theme's.
+            queryClient.invalidateQueries({ queryKey: ['app-studio-themes'] });
+            onOpen(app_studio_theme_id);
+        },
+        onError: onError(queryClient, 'open'),
     });
 }
 

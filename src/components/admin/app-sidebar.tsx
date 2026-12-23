@@ -58,7 +58,6 @@ import {
   CalendarDays,
   CalendarRange,
   Inbox,
-  PanelsTopLeft,
 } from "lucide-react";
 import {
   Sidebar,
@@ -97,6 +96,7 @@ interface MenuItem {
   pluginSlug?: string; // if set, item is hidden when plugin is inactive
   badge?: string;
   uiBlockKey?: string; // if set, item is hidden when this UI block is toggled off
+  activeUnder?: string; // also highlighted on this path and every page below it
 }
 
 const menuItems: MenuItem[] = [
@@ -213,21 +213,15 @@ const menuItems: MenuItem[] = [
     icon: Smartphone,
     children: [
       {
+        // App Studio (/admin/app-studio) has no entry of its own since 2026-12-22: it opens
+        // from this page (Edit Theme, and the App Studio button).
         labelKey: "Home Screen Themes",
         href: "/admin/home-screen-templates",
+        activeUnder: "/admin/app-studio",
         icon: Smartphone,
         permission: "home_screen_templates.view",
       },
     ],
-  },
-  {
-    // App Studio (2026-12-18): build the mobile app's screens visually (FlutterFlow-style)
-    // for any occasion; saved in the database, the app reads the published design later.
-    // Same permission as Home Screen Themes.
-    labelKey: "App Studio",
-    href: "/admin/app-studio",
-    icon: PanelsTopLeft,
-    permission: "home_screen_templates.view",
   },
   {
     // Home Screen Categories keep their own "Template" group, as before (2026-12-11).
@@ -522,10 +516,13 @@ export function AppSidebar() {
     }
     return true;
   };
+  const isItemActive = (item: MenuItem): boolean =>
+    isActive(item.href) ||
+    (!!item.activeUnder && (pathname === item.activeUnder || pathname.startsWith(`${item.activeUnder}/`)));
   const isChildActive = (children?: MenuItem[]): boolean =>
     !!children?.some(
       (child) =>
-        (child.href && isActive(child.href)) ||
+        isItemActive(child) ||
         isChildActive(child.children),
     );
 
@@ -638,7 +635,7 @@ export function AppSidebar() {
       if (!child.href) return null;
       return (
         <SidebarMenuSubItem key={child.labelKey}>
-          <SidebarMenuSubButton asChild isActive={isActive(child.href)}>
+          <SidebarMenuSubButton asChild isActive={isItemActive(child)}>
             <Link
               href={child.href}
               onClick={(e) => handleNavClick(e, child.href)}

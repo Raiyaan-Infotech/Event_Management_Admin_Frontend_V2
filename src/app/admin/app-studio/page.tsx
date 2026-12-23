@@ -28,6 +28,7 @@ import { useEventCategories } from '@/hooks/use-menu-management';
 import {
     useAppStudioThemes, useCreateAppStudioTheme, useDeleteAppStudioTheme, type AppStudioTheme,
 } from '@/hooks/use-app-studio';
+import { StudioNav } from './_components/studio-nav';
 
 const formatDate = (iso: string | null) =>
     iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -74,6 +75,7 @@ export default function AppStudioPage() {
 
     return (
         <>
+            <StudioNav current="themes" />
             <PageHeader
                 title="App Studio"
                 description="Build the mobile app's screens for any occasion: drag components onto a phone, link them to event data and publish. Saved in the database; the app reads the published version."

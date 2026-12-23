@@ -9,19 +9,20 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-    Eye, Pencil, Smartphone, ImageUp, Star, CalendarDays, Power, Trash2, MoreVertical, ImageOff, Layers,
+    Eye, Pencil, Smartphone, ImageUp, Star, CalendarDays, Power, Trash2, MoreVertical, ImageOff, Layers, FileText,
 } from 'lucide-react';
 import { DeleteDialog } from '@/components/common/delete-dialog';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { useDeleteHomeScreenTemplate, type HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
+import { useDeleteHomeScreenTemplate, useOpenThemeDesign, type HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
 
 export const THEMES_BASE = '/admin/home-screen-templates';
 
 export const themeRoutes = {
     list: THEMES_BASE,
+    grid: `${THEMES_BASE}?view=grid`,
     create: `${THEMES_BASE}/create`,
     view: (id: number) => `${THEMES_BASE}/${id}`,
     edit: (id: number) => `${THEMES_BASE}/create?id=${id}`,
@@ -31,6 +32,25 @@ export const themeRoutes = {
     events: (id: number) => `${THEMES_BASE}/${id}/events`,
     status: (id: number) => `${THEMES_BASE}/${id}/status`,
 };
+
+/** Where the App Studio builder was opened from: its Back button returns there. */
+export type StudioOrigin = 'themes' | 'grid' | 'details';
+
+/**
+ * "Edit Theme": a Single Day theme opens in App Studio; a Multi Day theme opens the
+ * details form, because App Studio has no days.
+ */
+export function useEditTheme(from: StudioOrigin) {
+    const router = useRouter();
+    const open = useOpenThemeDesign((designId) => router.push(`/admin/app-studio/${designId}?from=${from}`));
+    return {
+        opening: open.isPending,
+        edit: (theme: Pick<HomeScreenTemplate, 'id' | 'screen_type'>) => {
+            if (isMultiTheme(theme)) router.push(themeRoutes.edit(theme.id));
+            else if (!open.isPending) open.mutate(theme.id);
+        },
+    };
+}
 
 export const isActiveTheme = (t: Pick<HomeScreenTemplate, 'is_active'>) => Number(t.is_active) === 1;
 export const isMultiTheme = (t: Pick<HomeScreenTemplate, 'screen_type'>) => t.screen_type === 'multi';
@@ -211,21 +231,26 @@ export function ThemeDeletePopup({
     );
 }
 
-/** The ⋮ menu — the 8 actions of the design. Delete opens the popup via `onDelete`. */
+/** The ⋮ menu — the 8 actions of the design, plus Theme Details (the form Edit Theme opened before). Delete opens the popup via `onDelete`. */
 export function ThemeActionsMenu({
     theme,
     onDelete,
+    from = 'themes',
     className,
 }: {
     theme: HomeScreenTemplate;
     onDelete: (t: HomeScreenTemplate) => void;
+    from?: StudioOrigin;
     className?: string;
 }) {
     const router = useRouter();
+    const { edit } = useEditTheme(from);
     const active = isActiveTheme(theme);
     const items: { icon: React.ComponentType<{ className?: string }>; label: string; href?: string; danger?: boolean; onClick?: () => void }[] = [
         { icon: Eye, label: 'View Details', href: themeRoutes.view(theme.id) },
-        { icon: Pencil, label: 'Edit Theme', href: themeRoutes.edit(theme.id) },
+        { icon: Pencil, label: 'Edit Theme', onClick: () => edit(theme) },
+        // A Multi Day theme has only the form, which Edit Theme already opens.
+        ...(isMultiTheme(theme) ? [] : [{ icon: FileText, label: 'Theme Details', href: themeRoutes.edit(theme.id) }]),
         { icon: Smartphone, label: 'Preview Screenshot', href: themeRoutes.preview(theme.id) },
         // A Multi Day theme's screenshots are one per day — replaced on the Edit page.
         { icon: ImageUp, label: isMultiTheme(theme) ? 'Replace Day Previews' : 'Replace Screenshot', href: isMultiTheme(theme) ? themeRoutes.edit(theme.id) : themeRoutes.replace(theme.id) },

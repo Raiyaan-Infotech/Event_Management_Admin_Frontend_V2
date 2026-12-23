@@ -4,14 +4,14 @@
 
 import { useRouter } from 'next/navigation';
 import {
-    Pencil, CalendarDays, Users, Download, Hash, Type, Layers, ListOrdered, CircleCheck, Star, Clock, History, Smartphone,
+    FileText, Pencil, CalendarDays, Users, Download, Hash, Type, Layers, ListOrdered, CircleCheck, Star, Clock, History, Smartphone,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
     DayScreens, DefaultPill, InfoRow, StatusPill, ThemeCodeChip, ThemePhone, ThemeTypePill,
-    formatDateTime, formatSize, isActiveTheme, isDefaultTheme, isMultiTheme, themeRoutes, useImageSize,
+    formatDateTime, formatSize, isActiveTheme, isDefaultTheme, isMultiTheme, themeRoutes, useEditTheme, useImageSize,
 } from '../_components/theme-ui';
 import { BackToThemes, ThemePage } from '../_components/theme-page';
 import type { HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
@@ -22,6 +22,7 @@ export default function ThemeDetailsPage() {
 
 function Details({ theme: t }: { theme: HomeScreenTemplate }) {
     const router = useRouter();
+    const { edit, opening } = useEditTheme('details');
     const size = useImageSize(t.image_url);
     const ext = (t.image_name || t.image_url || '').split('?')[0].split('.').pop()?.toUpperCase() || '—';
 
@@ -33,7 +34,13 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                 action={
                     <>
                         <BackToThemes />
-                        <Button type="button" onClick={() => router.push(themeRoutes.edit(t.id))}>
+                        {isMultiTheme(t) ? null : (
+                            <Button type="button" variant="outline" onClick={() => router.push(themeRoutes.edit(t.id))}>
+                                <FileText className="mr-2 h-4 w-4" />
+                                Edit Details
+                            </Button>
+                        )}
+                        <Button type="button" disabled={opening} onClick={() => edit(t)}>
                             <Pencil className="mr-2 h-4 w-4" />
                             Edit Theme
                         </Button>

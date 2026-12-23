@@ -5,10 +5,10 @@
  * Count cards, filters (category, status, search), table or grid, ⋮ action menu.
  */
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
-    Plus, RotateCcw, Search, Layers, CheckCircle2, PauseCircle, Star, CalendarDays, List, LayoutGrid, Eye, ImageOff,
+    Plus, RotateCcw, Search, Layers, CheckCircle2, PauseCircle, Star, CalendarDays, List, LayoutGrid, Eye, ImageOff, PanelsTopLeft,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
 import { TablePagination } from '@/components/common/table-pagination';
@@ -33,9 +33,15 @@ import {
 
 type View = 'table' | 'grid';
 
+// useSearchParams needs a Suspense boundary or the route fails to prerender.
 export default function HomeScreenThemesPage() {
+    return <Suspense fallback={null}><Themes /></Suspense>;
+}
+
+function Themes() {
     const router = useRouter();
-    const [view, setView] = useState<View>('table');
+    // ?view=grid: back from App Studio to the grid.
+    const [view, setView] = useState<View>(useSearchParams().get('view') === 'grid' ? 'grid' : 'table');
     const [page, setPage] = useState(1);
     const [limit, setLimit] = useState(10);
     const [searchInput, setSearchInput] = useState('');
@@ -84,6 +90,12 @@ export default function HomeScreenThemesPage() {
             <PageHeader
                 title="Home Screen Themes"
                 description="Manage mobile app home screen themes for different event categories. Upload theme screenshots and map them with a Theme ID."
+                action={
+                    <Button type="button" variant="outline" onClick={() => router.push('/admin/app-studio')}>
+                        <PanelsTopLeft className="mr-2 h-4 w-4" />
+                        App Studio
+                    </Button>
+                }
             />
 
             <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
@@ -269,7 +281,7 @@ export default function HomeScreenThemesPage() {
                                         {isDefaultTheme(t) ? <DefaultPill /> : null}
                                         <ThemeTypePill theme={t} />
                                     </div>
-                                    <ThemeActionsMenu theme={t} onDelete={setDeleting} className="h-7 w-7 border-0" />
+                                    <ThemeActionsMenu theme={t} onDelete={setDeleting} from="grid" className="h-7 w-7 border-0" />
                                 </div>
                                 <ThemeCodeChip code={t.theme_code} className="mt-3" />
                                 <p className="mt-2 break-words font-bold line-clamp-2" title={t.name}>{t.name}</p>

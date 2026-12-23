@@ -43,6 +43,73 @@ export interface AppStudioDesign {
     version: number;
     published_at: string | null;
     has_unpublished_changes: boolean;
+    /** The font, icon library or palette was edited after this version was published. */
+    library_changed: boolean;
+    /** The Home Screen Theme this is the design of; null = made in App Studio itself. */
+    home_theme: { id: number; theme_code: string | null } | null;
+}
+
+/** One setting of a component definition (appStudioCatalog.js). */
+export interface StudioProperty {
+    key: string;
+    label: string;
+    /** items (a bar's or the floating buttons) and menuIcons: built-in components only. */
+    kind: 'number' | 'color' | 'text' | 'image' | 'choice' | 'toggle' | 'icon' | 'items' | 'menuIcons';
+    group: string;
+    default?: string | number | boolean;
+    min?: number;
+    max?: number;
+    options?: string[];
+    maxLength?: number;
+    hidden?: boolean;
+    /** The palette colour a new piece starts with; `default` is for a theme without a palette. */
+    role?: string;
+    /** Icon names tried for a new piece. */
+    suggest?: string[];
+    /** Shown only while the other setting has one of these values ('set' = filled in). */
+    showIf?: Record<string, (string | boolean)[]>;
+    /** kind items: what one item has, and what a tap on it may do. */
+    fields?: string[];
+    actions?: string[];
+}
+
+export interface StudioComponent {
+    id: number;
+    type_key: string;
+    label: string;
+    category: string;
+    description: string | null;
+    properties: StudioProperty[];
+    behaviour: { dataSource: string | null; action: string; target: string | null };
+    can_hold_children: number;
+    min_app_version: string;
+    status: 'ready' | 'planned';
+    is_builtin: number;
+    is_active: number;
+    dart_name: string | null;
+}
+
+export type StudioColors = Record<string, string>;
+
+/** Everything the builder offers: components, fonts, icon libraries, palettes. */
+export interface StudioCatalog {
+    components: StudioComponent[];
+    fonts: { id: number; name: string; version: number; weights: string[]; is_active: number }[];
+    iconSets: { id: number; name: string; icon_count: number; version: number; is_active: number }[];
+    palettes: { id: number; name: string; version: number; light: StudioColors; dark: StudioColors | null; is_active: number }[];
+    builtinIcons: string[];
+    colorRoles: string[];
+    /** Event menus by slug, with the icons that suit each. */
+    menus: Record<string, { label: string; icons: string[] }>;
+    defaultMenuIcons: string[];
+    appPages: Record<string, string>;
+}
+
+export interface StudioCheck {
+    valid: boolean;
+    errors: string[];
+    warnings: string[];
+    design: Record<string, unknown> | null;
 }
 
 export interface AppStudioListParams {
@@ -78,6 +145,13 @@ export const appStudioApi = {
         (await apiClient.put(`${PATH}/${id}/design`, { schema, revision })).data.data.design as AppStudioDesign,
     publish: async (id: number) =>
         (await apiClient.post(`${PATH}/${id}/publish`)).data.data.design as AppStudioDesign,
+    catalog: async () => (await apiClient.get(`${PATH}/catalog`)).data.data.catalog as StudioCatalog,
+    /** Every problem of a design, without saving it. */
+    validate: async (schema: unknown) => (await apiClient.post(`${PATH}/validate`, { schema })).data.data as StudioCheck,
+    format: async (ids: { headingFontId?: number | null; bodyFontId?: number | null; iconSetId?: number | null; paletteId?: number | null }) =>
+        (await apiClient.get(`${PATH}/format`, {
+            params: { heading_font_id: ids.headingFontId || undefined, body_font_id: ids.bodyFontId || undefined, icon_set_id: ids.iconSetId || undefined, palette_id: ids.paletteId || undefined },
+        })).data.data.format as Record<string, unknown>,
 };
 
 export function useAppStudioThemes(params: AppStudioListParams) {
@@ -93,6 +167,11 @@ export function useAppStudioDesign(id: number | null) {
         refetchOnWindowFocus: false,
         staleTime: Infinity,
     });
+}
+
+/** Refetched on return to the tab: the library may have been edited in another one. */
+export function useAppStudioCatalog() {
+    return useQuery({ queryKey: [...KEY, 'catalog'], queryFn: appStudioApi.catalog, refetchOnWindowFocus: true, staleTime: 0 });
 }
 
 export function useCreateAppStudioTheme() {

@@ -40,6 +40,9 @@ export type EditTab = 'content' | 'studio';
 export const isActiveTheme = (t: Pick<HomeScreenTemplate, 'is_active'>) => Number(t.is_active) === 1;
 export const isMultiTheme = (t: Pick<HomeScreenTemplate, 'screen_type'>) => t.screen_type === 'multi';
 
+/** Edit Theme opens App Studio first. A Multi Day theme is not in App Studio yet: Content. */
+export const editThemeHref = (t: HomeScreenTemplate, from?: EditOrigin) => themeRoutes.edit(t.id, from, isMultiTheme(t) ? 'content' : 'studio');
+
 /**
  * Made in App Studio with the short Create Theme form: its design is its only look. The other
  * Single Day themes keep the look coded in the app, whatever is drafted for them in App Studio.
@@ -246,7 +249,7 @@ export function ThemeActionsMenu({
     const active = isActiveTheme(theme);
     const items: { icon: React.ComponentType<{ className?: string }>; label: string; href?: string; danger?: boolean; onClick?: () => void }[] = [
         { icon: Eye, label: 'View Details', href: themeRoutes.view(theme.id) },
-        { icon: Pencil, label: 'Edit Theme', href: themeRoutes.edit(theme.id, from) },
+        { icon: Pencil, label: 'Edit Theme', href: editThemeHref(theme, from) },
         { icon: Smartphone, label: 'Preview Theme', href: themeRoutes.preview(theme.id) },
         // Made in App Studio: another JSON, in Content. Multi Day: a screenshot per day, there too.
         { icon: ImageUp, label: 'Replace Theme', href: isStudioTheme(theme) || isMultiTheme(theme) ? themeRoutes.edit(theme.id, from) : themeRoutes.replace(theme.id) },

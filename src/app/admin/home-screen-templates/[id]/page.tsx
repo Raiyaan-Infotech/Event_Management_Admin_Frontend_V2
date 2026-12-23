@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
     DayScreens, DefaultPill, InfoRow, StatusPill, ThemeCodeChip, ThemePhone, ThemeTypePill,
-    formatDateTime, formatSize, isActiveTheme, isDefaultTheme, isMultiTheme, themeRoutes, useImageSize, isStudioTheme, needsPublish, NEEDS_PUBLISH_NOTE, themeCategory,
+    formatDateTime, formatSize, isActiveTheme, isDefaultTheme, isMultiTheme, editThemeHref, themeRoutes, useImageSize, isStudioTheme, needsPublish, NEEDS_PUBLISH_NOTE, themeCategory,
 } from '../_components/theme-ui';
 import { BackToThemes, ThemePage } from '../_components/theme-page';
 import type { HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
@@ -33,7 +33,7 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                 action={
                     <>
                         <BackToThemes />
-                        <Button type="button" onClick={() => router.push(themeRoutes.edit(t.id, 'details'))}>
+                        <Button type="button" onClick={() => router.push(editThemeHref(t, 'details'))}>
                             <Pencil className="mr-2 h-4 w-4" />
                             Edit Theme
                         </Button>

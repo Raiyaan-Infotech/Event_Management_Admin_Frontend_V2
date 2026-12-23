@@ -1,28 +1,28 @@
 'use client';
 
 /**
- * Create / Edit Home Screen Theme (designs 01 Create + 02 Theme Edit, 2026-12-11).
+ * The full theme form: the Content tab of Edit Theme (designs 01 Create + 02 Theme Edit,
+ * 2026-12-11). New themes are made with create-theme-form.tsx; the Create part here is kept
+ * for Multi Day creation, which comes later.
  *
- * Create: Theme Information + Theme Display & Settings on the left, the Theme
- * Screenshot upload with its phone preview on the right.
- * Edit: the Theme ID is locked (events and the app refer to it); the screenshot
- * section shows the current one and an optional replacement; the right side is
- * the live Theme Preview.
+ * Edit: the Theme ID is locked (events and the app refer to it). A theme with a screenshot
+ * shows the current one, an optional replacement, and the live Theme Preview on the right; a
+ * theme made from a JSON has no screenshot, and `designCard` is on the right.
  *
  * Theme Type (Jamal, 2026-12-12): Single Day = one screenshot, as before. Multi Day =
  * one screenshot per event day, Day 1 to Day 7 (a multi-day event is at most 7 days),
  * uploaded in order with no gap; Day 1 is the theme's main screenshot everywhere.
  * The type is locked while events use the theme.
  *
- * Seeded from `initial` once (the edit page remounts this with a `key`).
+ * Seeded from `initial` once and again after each save, so a refetch never replaces typed work.
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import {
-    UploadCloud, Upload, Save, Loader2, Info, Layers, Settings, Smartphone, Trash2, CheckCircle2,
-    ArrowLeft, Eye, Image as ImageIcon, FileText, Pencil, Plus, RefreshCw,
+    UploadCloud, Upload, Save, Loader2, Layers, Settings, Smartphone, Trash2, CheckCircle2,
+    ArrowLeft, Eye, Image as ImageIcon, FileText, Plus, RefreshCw,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
 import { PageLoader } from '@/components/common/page-loader';
@@ -30,8 +30,6 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
@@ -41,17 +39,18 @@ import { useEventCategories } from '@/hooks/use-menu-management';
 import {
     useCreateHomeScreenTemplate,
     useNextThemeCode,
+    useSyncDesignName,
     useUpdateHomeScreenTemplate,
     MAX_THEME_DAYS,
     type HomeScreenTemplate,
     type ThemeDayImage,
     type ThemeScreenType,
 } from '@/hooks/use-home-screen-templates';
-import { ThemePhone, formatSize, themeRoutes } from './theme-ui';
+import { DescriptionField, DisplayOrderField, FieldLabel, SectionTitle, ThemeStatusField, ThemeTypeField, isDisplayOrder } from './theme-fields';
+import { NEEDS_PUBLISH_NOTE, ThemePhone, formatSize, isStudioTheme, needsPublish, themeRoutes } from './theme-ui';
 
 const ACCEPT = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
-const DESC_MAX = 250;
 const CODE_RE = /^THM-\d{3,6}$/;
 
 type FormState = {
@@ -87,30 +86,20 @@ const fromInitial = (row?: HomeScreenTemplate | null): FormState => ({
     image_size: row?.image_size ?? null,
 });
 
-function FieldLabel({ children, htmlFor, required, hint }: { children: React.ReactNode; htmlFor?: string; required?: boolean; hint?: string }) {
-    return (
-        <Label htmlFor={htmlFor} className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
-            {children}
-            {required ? <span className="text-destructive">*</span> : null}
-            {hint ? <span title={hint} className="text-muted-foreground"><Info className="h-3.5 w-3.5" /></span> : null}
-        </Label>
-    );
-}
-
-function SectionTitle({ icon: Icon, children }: { icon: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
-    return (
-        <h2 className="flex items-center gap-2.5 rounded-lg bg-primary/5 px-4 py-2.5 text-base font-bold text-primary">
-            <Icon className="h-5 w-5" />
-            {children}
-        </h2>
-    );
-}
-
-export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTemplate | null }) {
+export function HomeScreenTemplateForm({ initial, designCard, onDirty, back }: {
+    initial?: HomeScreenTemplate | null;
+    designCard?: React.ReactNode;
+    onDirty?: (dirty: boolean) => void;
+    /** Edit: where Back and Cancel go (the page asks first when something is unsaved). */
+    back?: { label: string; go: () => void };
+}) {
     const router = useRouter();
     const isEdit = !!initial;
 
-    const [form, setForm] = useState<FormState>(() => fromInitial(initial));
+    const [saved, setSaved] = useState<FormState>(() => fromInitial(initial));
+    const [form, setForm] = useState<FormState>(saved);
+    const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+    useEffect(() => { onDirty?.(dirty); }, [dirty, onDirty]);
     const [errors, setErrors] = useState<Record<string, boolean>>({});
     const [uploading, setUploading] = useState(false);
     const [dragging, setDragging] = useState(false);
@@ -122,7 +111,13 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
     const [shownDay, setShownDay] = useState(1);
     const isMulti = form.screen_type === 'multi';
     // The type is fixed while events use the theme (server refuses it too).
-    const typeLocked = isEdit && (initial?.assigned_events ?? 0) > 0;
+    const typeInUse = isEdit && (initial?.assigned_events ?? 0) > 0;
+    // Made in App Studio: no screenshot needed, Single Day, offered to organizers once its design is published.
+    const studio = !!initial && isStudioTheme(initial);
+    const unpublished = !!initial && needsPublish(initial);
+    // Saved without a category: it is for every event category.
+    const forAll = !!initial && !initial.event_category_id;
+    const typeLocked = typeInUse || studio;
     // The saved default theme: its default tick is locked (server refuses unticking it).
     const wasDefault = isEdit && Number(initial?.is_default) === 1;
 
@@ -135,9 +130,18 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
     const [codeTouched, setCodeTouched] = useState(false);
     const themeCode = isEdit || codeTouched ? form.theme_code : (form.theme_code || suggested);
 
-    const backToList = () => router.push(themeRoutes.list);
+    const backToList = back?.go ?? (() => router.push(themeRoutes.list));
     const createTpl = useCreateHomeScreenTemplate(backToList);
-    const updateTpl = useUpdateHomeScreenTemplate(backToList);
+    const syncDesignName = useSyncDesignName(initial?.id ?? 0);
+    // Saved: the page stays open, with what the server now has.
+    const updateTpl = useUpdateHomeScreenTemplate((row) => {
+        const next = fromInitial(row);
+        setSaved(next);
+        setForm(next);
+        setLocalUrl(null);
+        // Only a copy: App Studio brings it up to date on its next save as well.
+        if (row.app_studio_theme_id && row.screen_type === 'single') void syncDesignName().catch(() => undefined);
+    });
     const busy = createTpl.isPending || updateTpl.isPending;
 
     const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -226,9 +230,9 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
         const next: Record<string, boolean> = {
             theme_code: !isEdit && !CODE_RE.test(code),
             name: !form.name.trim(),
-            event_category_id: !form.event_category_id,
-            sort_order: form.sort_order === '' || Number(form.sort_order) < 0,
-            image_url: !isMulti && !form.image_url,
+            event_category_id: !form.event_category_id && !forAll,
+            sort_order: !isDisplayOrder(form.sort_order),
+            image_url: !isMulti && !studio && !form.image_url,
             day_images: isMulti && form.day_images.length < MAX_THEME_DAYS,
         };
         setErrors(next);
@@ -247,7 +251,7 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
         const payload = {
             ...(isEdit ? {} : { theme_code: code }),
             name: form.name.trim(),
-            event_category_id: Number(form.event_category_id),
+            event_category_id: form.event_category_id ? Number(form.event_category_id) : null,
             description: form.description.trim() || null,
             sort_order: Number(form.sort_order) || 0,
             is_active: form.is_active,
@@ -257,6 +261,8 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
             // Multi Day: the server makes Day 1 the main screenshot.
             ...(isMulti
                 ? { day_images: form.day_images }
+                // No new screenshot: not sent, or this form would put back the one from before a publish.
+                : isEdit && !localUrl ? { day_images: null }
                 : { day_images: null, image_url: form.image_url, image_name: form.image_name || null, image_size: form.image_size }),
         };
         if (isEdit && initial) updateTpl.mutate({ id: initial.id, data: payload });
@@ -411,15 +417,12 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
     return (
         <>
             <PageLoader open={busy} />
-            <PageHeader
-                icon={isEdit ? <Pencil className="h-5 w-5" /> : undefined}
-                title={isEdit ? 'Edit Home Screen Theme' : 'Create Home Screen Theme'}
-                description={
-                    isEdit
-                        ? 'Update the theme details, category mapping and screenshot for the mobile app home screen.'
-                        : 'Add a new mobile app home screen theme by mapping a Theme ID, event category and uploading the theme screenshot.'
-                }
-            />
+            {isEdit ? null : (
+                <PageHeader
+                    title="Create Home Screen Theme"
+                    description="Add a new mobile app home screen theme by mapping a Theme ID, event category and uploading the theme screenshot."
+                />
+            )}
             {hiddenInput}
             {hiddenDayInput}
 
@@ -453,70 +456,29 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                             />
                         </div>
                         <div className="min-w-0 sm:col-span-2 lg:col-span-1">
-                            <FieldLabel required>Event Category</FieldLabel>
-                            <Select value={form.event_category_id} onValueChange={(v) => setField('event_category_id', v)}>
-                                <SelectTrigger className={errors.event_category_id ? 'border-destructive' : ''}>
+                            <FieldLabel htmlFor="theme-category" required>Event Category</FieldLabel>
+                            <Select value={form.event_category_id || (forAll ? 'all' : '')} onValueChange={(v) => setField('event_category_id', v === 'all' ? '' : v)}>
+                                <SelectTrigger id="theme-category" className={errors.event_category_id ? 'border-destructive' : ''}>
                                     <SelectValue placeholder="Select event category" />
                                 </SelectTrigger>
                                 <SelectContent>
+                                    {forAll ? <SelectItem value="all">All categories</SelectItem> : null}
                                     {(eventCategories?.data ?? []).map((c) => (
                                         <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="min-w-0 sm:col-span-2">
-                            <FieldLabel htmlFor="theme-desc">Description {isEdit ? null : <span className="font-normal text-muted-foreground">(Optional)</span>}</FieldLabel>
-                            <Textarea
-                                id="theme-desc"
-                                rows={3}
-                                value={form.description}
-                                maxLength={DESC_MAX}
-                                onChange={(e) => setField('description', e.target.value)}
-                                placeholder="A short description organizers see when choosing a theme..."
-                                className="resize-none"
-                            />
-                            <p className="mt-1 text-right text-xs text-muted-foreground">{form.description.length} / {DESC_MAX}</p>
-                        </div>
-                        <div className="min-w-0 sm:col-span-2">
-                            <FieldLabel required hint="Single Day: one home screen for the whole event. Multi Day: a different home screen for each event day (up to 7 days).">Theme Type</FieldLabel>
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Theme Type">
-                                {([
-                                    ['single', 'Single Day', 'One home screen for the entire event.', Smartphone],
-                                    ['multi', 'Multi Day', `A separate home screen for each event day (up to ${MAX_THEME_DAYS} days).`, Layers],
-                                ] as const).map(([v, label, hint, Icon]) => {
-                                    const on = form.screen_type === v;
-                                    return (
-                                        <button
-                                            key={v}
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={on}
-                                            disabled={typeLocked && !on}
-                                            onClick={() => { setField('screen_type', v); setErrors((prev) => ({ ...prev, image_url: false, day_images: false })); }}
-                                            className={cn(
-                                                'flex items-start gap-3 rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-50',
-                                                on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50',
-                                            )}
-                                        >
-                                            <span className={cn('mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2', on ? 'border-primary' : 'border-muted-foreground/50')}>
-                                                {on ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
-                                            </span>
-                                            <span className="min-w-0">
-                                                <span className={cn('flex items-center gap-1.5 text-sm font-semibold', on && 'text-primary')}><Icon className="h-4 w-4" />{label}</span>
-                                                <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span>
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            {typeLocked ? (
-                                <p className="mt-1.5 text-xs text-muted-foreground">The theme type cannot be changed while events use this theme.</p>
-                            ) : null}
-                        </div>
+                        <DescriptionField value={form.description} optional={!isEdit} onChange={(v) => setField('description', v)} />
+                        <ThemeTypeField
+                            value={form.screen_type}
+                            locked={typeLocked}
+                            note={typeInUse ? 'The theme type cannot be changed while events use this theme.' : typeLocked ? 'App Studio makes Single Day themes only for now.' : undefined}
+                            onChange={(v) => { setField('screen_type', v); setErrors((prev) => ({ ...prev, image_url: false, day_images: false })); }}
+                        />
                     </div>
 
-                    {isEdit && !isMulti ? (
+                    {isEdit && !isMulti && !studio ? (
                         <>
                             <SectionTitle icon={ImageIcon}>Theme Screenshot</SectionTitle>
                             <div className="grid grid-cols-1 gap-4 px-1 md:grid-cols-[180px_minmax(0,1fr)]">
@@ -535,48 +497,13 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
 
                     <SectionTitle icon={Settings}>Theme Display & Settings</SectionTitle>
                     <div className="grid grid-cols-1 gap-4 px-1 sm:grid-cols-2">
-                        <div className="min-w-0">
-                            <FieldLabel htmlFor="theme-order" required>Display Order</FieldLabel>
-                            <Input
-                                id="theme-order"
-                                type="number"
-                                min={0}
-                                value={form.sort_order}
-                                onChange={(e) => setField('sort_order', e.target.value)}
-                                className={errors.sort_order ? 'border-destructive' : ''}
-                            />
-                        </div>
-                        <div className="min-w-0">
-                            <FieldLabel required>Theme Status</FieldLabel>
-                            <div className="flex gap-3" role="radiogroup" aria-label="Theme Status">
-                                {([[1, 'Active'], [0, 'Inactive']] as const).map(([v, label]) => (
-                                    <button
-                                        key={label}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={form.is_active === v}
-                                        // A default theme must stay active — untick default first.
-                                        disabled={v === 0 && form.is_default}
-                                        title={v === 0 && form.is_default ? 'A default theme cannot be inactive' : undefined}
-                                        onClick={() => setField('is_active', v)}
-                                        className={cn(
-                                            'flex h-10 flex-1 items-center gap-2.5 rounded-md border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50',
-                                            form.is_active === v ? 'border-primary bg-primary/10 text-primary' : 'border-border',
-                                        )}
-                                    >
-                                        <span className={cn('flex h-4 w-4 items-center justify-center rounded-full border-2', form.is_active === v ? 'border-primary' : 'border-muted-foreground/50')}>
-                                            {form.is_active === v ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
-                                        </span>
-                                        {label}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
+                        <DisplayOrderField value={form.sort_order} onChange={(v) => setField('sort_order', v)} />
+                        <ThemeStatusField value={form.is_active} mustBeActive={form.is_default} onChange={(v) => setField('is_active', v)} />
                         <label className="flex items-start gap-2.5 sm:col-span-2">
                             <Checkbox
                                 checked={form.is_default}
                                 // The current default stays default until another theme is set as default.
-                                disabled={wasDefault}
+                                disabled={wasDefault || unpublished}
                                 onCheckedChange={(v) => {
                                     setField('is_default', v === true);
                                     // The default theme is always active.
@@ -587,23 +514,23 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                             <span className="text-sm">
                                 Set as Default Theme for this Event Category
                                 <span className="block text-xs text-muted-foreground">
-                                    {wasDefault
+                                    {unpublished ? 'Available once the design is published. The reason is below.' : wasDefault
                                         ? 'This is the default theme for its category, so it stays active and cannot be deleted. To change it, open another theme and use Set as Default.'
                                         : 'New events of this category get this theme when the organizer picks none. Only one default per category, and it is always active.'}
                                 </span>
                             </span>
                         </label>
                         <label className="flex items-start gap-2.5 sm:col-span-2">
-                            <Checkbox checked={form.show_to_organizer} onCheckedChange={(v) => setField('show_to_organizer', v === true)} className="mt-0.5" />
+                            <Checkbox checked={form.show_to_organizer} disabled={unpublished} onCheckedChange={(v) => setField('show_to_organizer', v === true)} className="mt-0.5" />
                             <span className="text-sm">
                                 Show in Organizer Theme Selection
-                                <span className="block text-xs text-muted-foreground">If disabled, this theme will be hidden from the Organizer portal.</span>
+                                <span className="block text-xs text-muted-foreground">{unpublished ? NEEDS_PUBLISH_NOTE : 'If disabled, this theme will be hidden from the Organizer portal.'}</span>
                             </span>
                         </label>
                     </div>
                 </Card>
 
-                <Card className="min-w-0 self-start p-4 xl:sticky xl:top-4">
+                {studio ? <div className="min-w-0 self-start xl:sticky xl:top-4">{designCard}</div> : <Card className="min-w-0 self-start p-4 xl:sticky xl:top-4">
                     {isMulti ? dayPanel : isEdit ? (
                         <>
                             <SectionTitle icon={Eye}>Theme Preview</SectionTitle>
@@ -643,17 +570,17 @@ export function HomeScreenTemplateForm({ initial }: { initial?: HomeScreenTempla
                             <div className="mt-3">{fileRow}</div>
                         </>
                     )}
-                </Card>
+                </Card>}
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                 <Button type="button" variant="outline" onClick={backToList}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Themes List
+                    {back?.label ?? 'Back to Themes List'}
                 </Button>
                 <div className="flex gap-2">
                     <Button type="button" variant="outline" onClick={backToList}>Cancel</Button>
-                    <Button type="button" onClick={save} disabled={busy || uploading}>
+                    <Button type="button" onClick={save} disabled={busy || uploading || (isEdit && !dirty)}>
                         <Save className="mr-2 h-4 w-4" />
                         {isEdit ? 'Update Theme' : 'Save Theme'}
                     </Button>

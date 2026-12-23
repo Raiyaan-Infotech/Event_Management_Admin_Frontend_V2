@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 
 const LINKS = [
     { id: 'themes', label: 'Themes', href: '/admin/app-studio' },
+    { id: 'project', label: 'Project library', href: '/admin/app-studio/library' },
     { id: 'fonts', label: 'Fonts', href: '/admin/app-studio/library?tab=fonts' },
     { id: 'icons', label: 'Icons', href: '/admin/app-studio/library?tab=icons' },
     { id: 'colours', label: 'Colours', href: '/admin/app-studio/library?tab=colours' },

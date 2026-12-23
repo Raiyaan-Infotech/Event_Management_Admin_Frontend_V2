@@ -4,14 +4,14 @@
 
 import { useRouter } from 'next/navigation';
 import {
-    FileText, Pencil, CalendarDays, Users, Download, Hash, Type, Layers, ListOrdered, CircleCheck, Star, Clock, History, Smartphone,
+    Pencil, CalendarDays, Users, Download, Hash, Type, Layers, ListOrdered, CircleCheck, Star, Clock, History, Smartphone,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
     DayScreens, DefaultPill, InfoRow, StatusPill, ThemeCodeChip, ThemePhone, ThemeTypePill,
-    formatDateTime, formatSize, isActiveTheme, isDefaultTheme, isMultiTheme, themeRoutes, useEditTheme, useImageSize,
+    formatDateTime, formatSize, isActiveTheme, isDefaultTheme, isMultiTheme, themeRoutes, useImageSize, isStudioTheme, needsPublish, NEEDS_PUBLISH_NOTE, themeCategory,
 } from '../_components/theme-ui';
 import { BackToThemes, ThemePage } from '../_components/theme-page';
 import type { HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
@@ -22,7 +22,6 @@ export default function ThemeDetailsPage() {
 
 function Details({ theme: t }: { theme: HomeScreenTemplate }) {
     const router = useRouter();
-    const { edit, opening } = useEditTheme('details');
     const size = useImageSize(t.image_url);
     const ext = (t.image_name || t.image_url || '').split('?')[0].split('.').pop()?.toUpperCase() || '—';
 
@@ -34,13 +33,7 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                 action={
                     <>
                         <BackToThemes />
-                        {isMultiTheme(t) ? null : (
-                            <Button type="button" variant="outline" onClick={() => router.push(themeRoutes.edit(t.id))}>
-                                <FileText className="mr-2 h-4 w-4" />
-                                Edit Details
-                            </Button>
-                        )}
-                        <Button type="button" disabled={opening} onClick={() => edit(t)}>
+                        <Button type="button" onClick={() => router.push(themeRoutes.edit(t.id, 'details'))}>
                             <Pencil className="mr-2 h-4 w-4" />
                             Edit Theme
                         </Button>
@@ -84,11 +77,11 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                             <InfoRow icon={Smartphone} label="Theme Type">
                                 {isMultiTheme(t) ? `Multi Day (${t.day_images.length} day previews)` : 'Single Day'}
                             </InfoRow>
-                            <InfoRow icon={Layers} label="Event Category">{t.eventCategory?.name ?? '—'}</InfoRow>
+                            <InfoRow icon={Layers} label="Event Category">{themeCategory(t)}</InfoRow>
                             <InfoRow icon={ListOrdered} label="Display Order">{t.sort_order}</InfoRow>
                             <InfoRow icon={CircleCheck} label="Status"><StatusPill active={isActiveTheme(t)} pending={Number(t.is_active) === 2} /></InfoRow>
                             <InfoRow icon={Star} label="Default Theme">
-                                {isDefaultTheme(t) ? `Yes (for ${t.eventCategory?.name ?? 'its category'})` : 'No'}
+                                {isDefaultTheme(t) ? `Yes (for ${themeCategory(t)})` : 'No'}
                             </InfoRow>
                             <InfoRow icon={Users} label="Organizer Selection">{Number(t.show_to_organizer) === 1 ? 'Shown' : 'Hidden'}</InfoRow>
                             <InfoRow icon={Clock} label="Created On">{formatDateTime(t.created_at)}</InfoRow>
@@ -124,7 +117,17 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                         </Button>
                     </Card>
 
-                    <Card className="p-4">
+                    {isStudioTheme(t) ? (
+                        <Card className="p-4">
+                            <p className="rounded-lg bg-primary/5 px-3 py-2 text-base font-bold">App Studio Design</p>
+                            <p className="mt-3 text-sm text-muted-foreground">{needsPublish(t) ? NEEDS_PUBLISH_NOTE : 'Guests of the events with this theme see its published App Studio design in the app.'}</p>
+                            <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => router.push(themeRoutes.preview(t.id))}>
+                                <Smartphone className="mr-2 h-4 w-4" />
+                                Preview Theme
+                            </Button>
+                        </Card>
+                    ) : null}
+                    {isStudioTheme(t) && !t.image_url ? null : <Card className="p-4">
                         <p className="rounded-lg bg-primary/5 px-3 py-2 text-base font-bold">Theme Screenshot</p>
                         <div className="mt-3 flex gap-4">
                             <ThemePhone src={t.image_url} size={90} />
@@ -143,7 +146,7 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                                 ) : null}
                             </div>
                         </div>
-                    </Card>
+                    </Card>}
                 </div>
             </div>
         </>

@@ -8,7 +8,7 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-    Plus, RotateCcw, Search, Layers, CheckCircle2, PauseCircle, Star, CalendarDays, List, LayoutGrid, Eye, ImageOff, PanelsTopLeft,
+    Plus, RotateCcw, Search, Layers, CheckCircle2, PauseCircle, Star, CalendarDays, List, LayoutGrid, Eye, Smartphone, PanelsTopLeft,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
 import { TablePagination } from '@/components/common/table-pagination';
@@ -27,7 +27,7 @@ import {
     type HomeScreenTemplate,
 } from '@/hooks/use-home-screen-templates';
 import {
-    DefaultPill, StatusPill, ThemeActionsMenu, ThemeCodeChip, ThemeDeletePopup, ThemePhone, ThemeTypePill,
+    DefaultPill, StatusPill, ThemeActionsMenu, ThemeCodeChip, ThemeDeletePopup, ThemePhone, ThemeTypePill, themeCategory,
     formatDateTime, isActiveTheme, isDefaultTheme, themeRoutes,
 } from './_components/theme-ui';
 
@@ -229,7 +229,7 @@ function Themes() {
                                                 {t.image_url ? (
                                                     // eslint-disable-next-line @next/next/no-img-element
                                                     <img src={t.image_url} alt="" className="h-full w-full object-cover object-top" />
-                                                ) : <ImageOff className="h-4 w-4 text-muted-foreground" />}
+                                                ) : <Smartphone className="h-5 w-5 text-muted-foreground" aria-label="No picture yet" />}
                                             </span>
                                         </td>
                                         <td className="px-3 py-3"><ThemeCodeChip code={t.theme_code} /></td>
@@ -237,7 +237,7 @@ function Themes() {
                                             <p className="break-words font-semibold line-clamp-2" title={t.name}>{t.name}</p>
                                         </td>
                                         <td className="px-3 py-3"><ThemeTypePill theme={t} /></td>
-                                        <td className="px-3 py-3">{t.eventCategory?.name ?? '—'}</td>
+                                        <td className="px-3 py-3">{themeCategory(t)}</td>
                                         <td className="px-3 py-3"><StatusPill active={isActiveTheme(t)} pending={Number(t.is_active) === 2} /></td>
                                         <td className="px-3 py-3 text-center">
                                             <Star className={cn('mx-auto h-5 w-5', isDefaultTheme(t) ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/50')} aria-label={isDefaultTheme(t) ? 'Default' : 'Not default'} />
@@ -286,7 +286,7 @@ function Themes() {
                                 <ThemeCodeChip code={t.theme_code} className="mt-3" />
                                 <p className="mt-2 break-words font-bold line-clamp-2" title={t.name}>{t.name}</p>
                                 <div className="mt-2 space-y-1.5 text-xs text-muted-foreground">
-                                    <p className="flex items-center gap-2"><Layers className="h-3.5 w-3.5 shrink-0" />{t.eventCategory?.name ?? '—'}</p>
+                                    <p className="flex items-center gap-2"><Layers className="h-3.5 w-3.5 shrink-0" />{themeCategory(t)}</p>
                                     <p className="flex items-center gap-2"><CalendarDays className="h-3.5 w-3.5 shrink-0" />Assigned: {t.assigned_events ?? 0} Events</p>
                                 </div>
                             </div>

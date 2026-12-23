@@ -19,6 +19,8 @@ interface LibraryRow {
     is_active: number;
     /** Names of the themes (draft or published) that use it; a used one cannot be deleted. */
     used_by: string[];
+    /** Came with the project library ZIP; cannot be deleted. */
+    in_library?: boolean;
     updated_at: string;
 }
 export interface StudioFont extends LibraryRow {
@@ -35,6 +37,7 @@ export interface StudioPalette extends LibraryRow {
 }
 export interface StudioComponentRow extends StudioComponent {
     used_by: string[];
+    in_library?: boolean;
 }
 
 export interface LibraryRows {

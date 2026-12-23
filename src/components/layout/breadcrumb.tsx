@@ -92,12 +92,13 @@ export default function Breadcrumb() {
     if (segment === "home-screen-templates") return "Home Screen Themes";
     if (segment === "app-studio") return "App Studio";
     // Theme action pages (/home-screen-templates/:id/...); the numeric id is already dropped.
-    if (segment === "replace-screenshot") return "Replace Screenshot";
+    if (segment === "replace-screenshot") return "Replace Theme";
     if (segment === "set-default") return "Set as Default";
     if (segment === "events" && segments[index - 1] === "home-screen-templates") return "Assigned Events";
     if (segment === "status" && segments[index - 1] === "home-screen-templates") return "Change Theme Status";
-    if (segment === "preview" && segments[index - 1] === "home-screen-templates") return "Preview Screenshot";
-    if (segment === "create" && segments[index - 1] === "home-screen-templates") return "Create / Edit Theme";
+    if (segment === "preview" && segments[index - 1] === "home-screen-templates") return "Preview Theme";
+    if (segment === "edit" && segments[index - 1] === "home-screen-templates") return "Edit Theme";
+    if (segment === "create" && segments[index - 1] === "home-screen-templates") return "Create Theme";
     if (segment === "categories" && segments[index - 1] === "home-screen-templates") return "Home Screen Categories";
 
     const translationKey = segmentTranslationMap[segment];

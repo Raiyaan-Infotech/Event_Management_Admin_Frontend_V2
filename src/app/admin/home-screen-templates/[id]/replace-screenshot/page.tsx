@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * Action menu → Replace Screenshot (design 04). Changes only the preview picture
+ * Action menu → Replace Theme (design 04), for themes with a look coded in the app. A theme
+ * made in App Studio goes to Edit Theme instead. Changes only the preview picture
  * organizers see; the Theme ID — and so the app's design — stays the same.
  */
 
@@ -19,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { mediaApi } from '@/hooks/use-media';
 import { useUpdateHomeScreenTemplate, type HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
 import {
-    DefaultPill, StatusPill, ThemeCodeChip, ThemePhone, formatDateTime, formatSize, isActiveTheme, isDefaultTheme, themeRoutes,
+    DefaultPill, StatusPill, ThemeCodeChip, ThemePhone, formatDateTime, formatSize, isActiveTheme, isDefaultTheme, themeRoutes, isStudioTheme,
 } from '../../_components/theme-ui';
 import { BackToThemes, ThemePage } from '../../_components/theme-page';
 
@@ -27,7 +28,14 @@ const ACCEPT = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export default function ReplaceScreenshotPage() {
-    return <ThemePage>{(t) => <Replace theme={t} />}</ThemePage>;
+    return <ThemePage>{(t) => (isStudioTheme(t) ? <ToContent id={t.id} /> : <Replace theme={t} />)}</ThemePage>;
+}
+
+/** A theme made from a JSON has no screenshot: its JSON is replaced in Edit Theme. */
+function ToContent({ id }: { id: number }) {
+    const router = useRouter();
+    useEffect(() => { router.replace(themeRoutes.edit(id)); }, [id, router]);
+    return <PageLoader open />;
 }
 
 function Replace({ theme: t }: { theme: HomeScreenTemplate }) {
@@ -63,7 +71,7 @@ function Replace({ theme: t }: { theme: HomeScreenTemplate }) {
     return (
         <>
             <PageLoader open={update.isPending} />
-            <PageHeader title="Replace Theme Screenshot" description="Update the mobile app home screen preview image for the selected theme." />
+            <PageHeader title="Replace Theme" description="Update the mobile app home screen preview image for the selected theme." />
 
             <Card className="mb-4 flex flex-wrap items-center gap-x-8 gap-y-4 p-4">
                 <div className="flex min-w-0 items-center gap-4">

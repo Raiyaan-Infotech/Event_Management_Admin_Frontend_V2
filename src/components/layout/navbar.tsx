@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, LogOut, Settings, User, Search, Clock, Mail, CheckCheck, ExternalLink } from "lucide-react";
+import { Bell, CalendarClock, LogOut, Settings, User, Search, Clock, Mail, CheckCheck, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -22,6 +22,8 @@ import { TopHeader } from "@/components/layout/top-header";
 import Breadcrumb from "@/components/layout/breadcrumb";
 import { useAuth, useLogout } from "@/hooks";
 import { usePendingCount, useApprovals } from "@/hooks/use-approvals";
+import { useFollowUpReminders } from "@/hooks/use-contacts";
+import { usePermissionCheck } from "@/hooks/use-permission";
 
 export default function AdminNavbar() {
   const pathname = usePathname();
@@ -29,6 +31,12 @@ export default function AdminNavbar() {
   const logoutMutation = useLogout();
   const { data: pendingCount = 0 } = usePendingCount();
   const { data: recentApprovals } = useApprovals({ is_active: 2, limit: 5 });
+  // Approvals are for super_admin / developer; follow-up reminders for whoever sees Contact Messages.
+  const seesApprovals = (user?.role?.level ?? 0) >= 100 || user?.role?.slug === "super_admin" || user?.role?.slug === "developer";
+  const seesContacts = usePermissionCheck().hasPermission("contact.view");
+  const { data: reminders } = useFollowUpReminders(seesContacts);
+  const reminderCount = reminders?.count ?? 0;
+  const bellCount = (seesApprovals ? pendingCount : 0) + reminderCount;
   const isWebsiteBuilder = pathname?.includes('website-builder') || pathname?.includes('website-preview');
 
   const handleLogout = () => {
@@ -85,59 +93,89 @@ export default function AdminNavbar() {
               <span className="hidden sm:inline">Preview Website</span>
             </Link>
           </Button>
-          {/* Pending Approvals Bell — super_admin / developer only */}
-          {((user?.role?.level ?? 0) >= 100 ||
-            user?.role?.slug === "super_admin" ||
-            user?.role?.slug === "developer") && (
+          {/* Bell: follow-up reminders (Contact Messages) and pending approvals */}
+          {(seesApprovals || seesContacts) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative">
+                <Button variant="ghost" size="icon" className="relative" aria-label={`Notifications, ${bellCount} waiting`}>
                   <Bell className="h-[18px] w-[18px]" />
-                  {pendingCount > 0 && (
+                  {bellCount > 0 && (
                     <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[10px] font-medium">
-                      {pendingCount > 99 ? "99+" : pendingCount}
+                      {bellCount > 99 ? "99+" : bellCount}
                     </span>
                   )}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-[calc(100vw-2rem)] sm:w-[340px] max-h-[400px] overflow-y-auto">
-                <DropdownMenuLabel className="flex items-center justify-between">
-                  <span>Pending Approvals</span>
-                  {pendingCount > 0 && (
-                    <Badge variant="secondary" className="text-xs">{pendingCount}</Badge>
-                  )}
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {recentApprovals?.data && recentApprovals.data.length > 0 ? (
-                  recentApprovals.data.map((approval) => (
-                    <DropdownMenuItem key={approval.id} asChild>
-                      <Link href="/admin/approvals" className="flex items-start gap-3 py-2">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-yellow-100 dark:bg-yellow-900/40">
-                          <Clock className="h-4 w-4 text-yellow-600 dark:text-yellow-300" />
-                        </div>
-                        <div className="flex flex-col gap-0.5 min-w-0">
-                          <span className="font-medium text-sm truncate">
-                            {approval.requester?.full_name} - {approval.action}
-                          </span>
-                          <span className="text-xs text-muted-foreground capitalize">
-                            {approval.module_slug.replace("_", " ")} &middot; {approval.resource_type}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {new Date(approval.created_at).toLocaleDateString()}
-                          </span>
-                        </div>
+                {reminderCount > 0 && (
+                  <>
+                    <DropdownMenuLabel className="flex items-center justify-between">
+                      <span>Follow-up Reminders</span>
+                      <Badge variant="secondary" className="text-xs">{reminderCount}</Badge>
+                    </DropdownMenuLabel>
+                    {reminders?.items.map((f) => (
+                      <DropdownMenuItem key={f.id} asChild>
+                        <Link href={`/admin/contact?view=follow-ups&follow_up=${f.id}`} className="flex items-start gap-3 py-2">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-500/10">
+                            <CalendarClock className="h-4 w-4 text-blue-700 dark:text-blue-300" />
+                          </div>
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <span className="truncate text-sm font-medium">{f.contact.name} - {f.title}</span>
+                            <span className={f.status === "overdue" ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                              {f.status === "overdue" ? "Overdue since " : ""}
+                              {new Date(f.scheduled_at).toLocaleString("en-US", { timeZone: f.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                            </span>
+                          </div>
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
+                    {seesApprovals && <DropdownMenuSeparator />}
+                  </>
+                )}
+                {!seesApprovals && reminderCount === 0 && (
+                  <div className="py-4 text-center text-sm text-muted-foreground">No follow-up reminders</div>
+                )}
+                {seesApprovals && (
+                  <>
+                    <DropdownMenuLabel className="flex items-center justify-between">
+                      <span>Pending Approvals</span>
+                      {pendingCount > 0 && (
+                        <Badge variant="secondary" className="text-xs">{pendingCount}</Badge>
+                      )}
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {recentApprovals?.data && recentApprovals.data.length > 0 ? (
+                      recentApprovals.data.map((approval) => (
+                        <DropdownMenuItem key={approval.id} asChild>
+                          <Link href="/admin/approvals" className="flex items-start gap-3 py-2">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-yellow-100 dark:bg-yellow-900/40">
+                              <Clock className="h-4 w-4 text-yellow-600 dark:text-yellow-300" />
+                            </div>
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                              <span className="font-medium text-sm truncate">
+                                {approval.requester?.full_name} - {approval.action}
+                              </span>
+                              <span className="text-xs text-muted-foreground capitalize">
+                                {approval.module_slug.replace("_", " ")} &middot; {approval.resource_type}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {new Date(approval.created_at).toLocaleDateString()}
+                              </span>
+                            </div>
+                          </Link>
+                        </DropdownMenuItem>
+                      ))
+                    ) : (
+                      <div className="py-4 text-center text-sm text-muted-foreground">No pending approvals</div>
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/admin/approvals" className="text-center justify-center text-primary font-medium">
+                        View all approvals
                       </Link>
                     </DropdownMenuItem>
-                  ))
-                ) : (
-                  <div className="py-4 text-center text-sm text-muted-foreground">No pending approvals</div>
+                  </>
                 )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/admin/approvals" className="text-center justify-center text-primary font-medium">
-                    View all approvals
-                  </Link>
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}

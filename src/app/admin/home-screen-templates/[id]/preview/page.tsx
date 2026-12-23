@@ -1,11 +1,13 @@
 'use client';
 
 /**
- * Action menu → Preview Screenshot (design 03_Theme Preview). A theme has one
- * screenshot, so the arrows move to the previous / next theme in display order.
+ * Action menu → Preview Theme (design 03_Theme Preview): the screenshot of a theme with a
+ * look coded in the app, or the drawn design of a theme made in App Studio. The arrows move
+ * to the previous / next theme in display order.
  */
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Layers, CircleCheck, Star, CalendarDays, Clock, Pencil, Smartphone } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
@@ -13,9 +15,12 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { useHomeScreenTemplates, type HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
 import {
-    InfoRow, StatusPill, ThemeCodeChip, ThemePhone, ThemeTypePill, formatDateTime, isActiveTheme, isDefaultTheme, isMultiTheme, themeRoutes,
+    InfoRow, StatusPill, ThemeCodeChip, ThemePhone, ThemeTypePill, formatDateTime, isActiveTheme, isDefaultTheme, isMultiTheme, isStudioTheme, themeCategory, themeRoutes,
 } from '../../_components/theme-ui';
 import { BackToThemes, ThemePage } from '../../_components/theme-page';
+
+// The builder's drawing code, loaded only for a theme made in App Studio.
+const DesignPreview = dynamic(() => import('../../../app-studio/_components/design-preview'), { ssr: false });
 
 export default function ThemePreviewPage() {
     return <ThemePage>{(t) => <Preview key={t.id} theme={t} />}</ThemePage>;
@@ -49,7 +54,7 @@ function Preview({ theme: t }: { theme: HomeScreenTemplate }) {
     return (
         <>
             <PageHeader
-                title="Preview Screenshot"
+                title="Preview Theme"
                 description="Preview the mobile app home screen theme design."
                 action={<BackToThemes />}
             />
@@ -57,7 +62,7 @@ function Preview({ theme: t }: { theme: HomeScreenTemplate }) {
                 <div className="flex flex-col items-center lg:border-r lg:border-border">
                     <div className="flex items-center gap-6 sm:gap-12">
                         <Arrow to={prev} dir="prev" />
-                        <ThemePhone key={`${t.id}-${day}`} src={shown} size={300} />
+                        {isStudioTheme(t) ? <DesignPreview designId={t.app_studio_theme_id} /> : <ThemePhone key={`${t.id}-${day}`} src={shown} size={300} />}
                         <Arrow to={next} dir="next" />
                     </div>
                     {multi ? (
@@ -104,7 +109,7 @@ function Preview({ theme: t }: { theme: HomeScreenTemplate }) {
                     </div>
                     <div className="mt-5">
                         <InfoRow icon={Smartphone} label="Theme Type"><ThemeTypePill theme={t} /></InfoRow>
-                        <InfoRow icon={Layers} label="Event Category">{t.eventCategory?.name ?? '—'}</InfoRow>
+                        <InfoRow icon={Layers} label="Event Category">{themeCategory(t)}</InfoRow>
                         <InfoRow icon={CircleCheck} label="Status"><StatusPill active={isActiveTheme(t)} pending={Number(t.is_active) === 2} /></InfoRow>
                         <InfoRow icon={Star} label="Default Theme">
                             <span className="rounded-md bg-primary/10 px-2 py-0.5 text-primary">{isDefaultTheme(t) ? 'Yes' : 'No'}</span>

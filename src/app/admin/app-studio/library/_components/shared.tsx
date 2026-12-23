@@ -77,6 +77,7 @@ export function LibraryPanel<K extends LibraryKind>({
                                 <div key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
                                     <div className={cn('min-w-0 flex-1 basis-64', !row.is_active && 'opacity-60')}>
                                         {renderRow(row)}
+                                        {row.in_library ? <p className="mt-1 text-xs text-muted-foreground">From the project library. A new version of the ZIP replaces changes made here.</p> : null}
                                         {row.used_by.length ? <p className="mt-1 text-xs text-muted-foreground">Used by {usedText(row.used_by)}</p> : null}
                                     </div>
                                     <div className="flex items-center gap-1">
@@ -90,7 +91,7 @@ export function LibraryPanel<K extends LibraryKind>({
                                         <Button variant="ghost" size="icon" aria-label={`Edit ${nameOf(row)}`} onClick={() => setEditing(row)}>
                                             <PenSquare className="h-4 w-4" />
                                         </Button>
-                                        {!canDelete || canDelete(row) ? (
+                                        {!row.in_library && (!canDelete || canDelete(row)) ? (
                                             <Button variant="ghost" size="icon" aria-label={`Delete ${nameOf(row)}`} onClick={() => setDeleting(row)}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                             </Button>

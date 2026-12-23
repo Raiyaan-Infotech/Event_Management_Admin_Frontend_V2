@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/card';
 import {
     useHomeScreenTemplates, useSetDefaultHomeScreenTemplate, type HomeScreenTemplate,
 } from '@/hooks/use-home-screen-templates';
-import { InfoRow, ThemeCodeChip, ThemePhone, formatDateTime, isActiveTheme, isDefaultTheme, themeRoutes } from '../../_components/theme-ui';
+import { InfoRow, ThemeCodeChip, ThemePhone, formatDateTime, isActiveTheme, isDefaultTheme, themeRoutes, needsPublish, NEEDS_PUBLISH_NOTE, themeCategory } from '../../_components/theme-ui';
 import { ThemePage } from '../../_components/theme-page';
 
 export default function SetDefaultPage() {
@@ -24,9 +24,9 @@ function SetDefault({ theme: t }: { theme: HomeScreenTemplate }) {
     const { data } = useHomeScreenTemplates(
         t.event_category_id ? { event_category_id: t.event_category_id, limit: 100 } : undefined,
     );
-    const current = (data?.data ?? []).find((x) => isDefaultTheme(x) && x.id !== t.id) ?? null;
+    const current = (data?.data ?? []).find((x) => isDefaultTheme(x) && x.id !== t.id && x.event_category_id === t.event_category_id) ?? null;
     const setDefault = useSetDefaultHomeScreenTemplate(() => router.push(themeRoutes.list));
-    const category = t.eventCategory?.name ?? 'this category';
+    const category = themeCategory(t);
 
     return (
         <>
@@ -49,7 +49,7 @@ function SetDefault({ theme: t }: { theme: HomeScreenTemplate }) {
                         <ThemeCodeChip code={t.theme_code} className="text-sm" />
                     </div>
                     <div className="mt-3 max-w-lg">
-                        <InfoRow icon={Layers} label="Event Category">{t.eventCategory?.name ?? '—'}</InfoRow>
+                        <InfoRow icon={Layers} label="Event Category">{themeCategory(t)}</InfoRow>
                         <InfoRow icon={Hash} label="Theme ID">{t.theme_code ?? '—'}</InfoRow>
                         <InfoRow icon={Star} label="Current Default">
                             {already ? (
@@ -86,8 +86,10 @@ function SetDefault({ theme: t }: { theme: HomeScreenTemplate }) {
                         <ul className="list-disc space-y-1 pl-4 text-sm">
                             <li>New events of this category automatically use this theme when the organizer does not pick one.</li>
                             <li>Existing events will not be changed.</li>
+                            {!t.event_category_id ? <li>It replaces the default theme of every category. A category can get its own default again later.</li> : null}
                             {current ? <li>{current.name} ({current.theme_code}) will no longer be the default.</li> : null}
                             <li>You can change the default theme at any time.</li>
+                            {needsPublish(t) ? <li className="font-semibold text-destructive">{NEEDS_PUBLISH_NOTE}</li> : null}
                             {!already && !isActiveTheme(t) ? (
                                 <li className="font-semibold text-destructive">This theme is inactive. Activate it before setting it as default.</li>
                             ) : null}
@@ -98,7 +100,7 @@ function SetDefault({ theme: t }: { theme: HomeScreenTemplate }) {
 
             <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => router.push(themeRoutes.list)}>Cancel</Button>
-                <Button type="button" onClick={() => setDefault.mutate(t.id)} disabled={already || setDefault.isPending || !t.event_category_id || !isActiveTheme(t)}>
+                <Button type="button" onClick={() => setDefault.mutate(t.id)} disabled={already || needsPublish(t) || setDefault.isPending || !isActiveTheme(t)}>
                     <Star className="mr-2 h-4 w-4" />
                     Set as Default
                 </Button>

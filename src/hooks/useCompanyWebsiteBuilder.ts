@@ -313,7 +313,6 @@ export const useCompanySliderItems = () => useList<any>('slider-items', 'slider-
 export const useCompanyGalleryCategories = () => useList<any>('gallery-categories', 'gallery-categories');
 export const useCompanyGalleryItems = () => useList<any>('gallery-items', 'gallery-items');
 export const useCompanyContactCategories = () => useList<any>('contact-categories', 'contact-categories');
-export const useCompanyContactMessages = () => useList<any>('contact-messages', 'contact-messages');
 export const useCompanyTestimonials = () => useList<any>('testimonials', 'testimonials');
 export const useCompanyClients = () => useList<any>('clients', 'clients');
 export const useCompanySponsors = () => useList<any>('sponsors', 'sponsors');

@@ -5,7 +5,8 @@ import type { PaginationMeta } from '@/components/common/table-pagination';
 
 /**
  * Admin → App Studio (2026-12-18): mobile app screens built visually in the admin
- * portal. A theme = name + event category + its design (the App Studio schema).
+ * portal. A theme = name + event category + its design (the App Studio schema). It is
+ * created in Home Screen Themes from a theme JSON; App Studio only edits (2026-12-23).
  * Save keeps a draft; Publish makes the draft the published version the mobile app
  * will read (the app is connected later).
  *
@@ -46,7 +47,9 @@ export interface AppStudioDesign {
     /** The font, icon library or palette was edited after this version was published. */
     library_changed: boolean;
     /** The Home Screen Theme this is the design of; null = made in App Studio itself. */
-    home_theme: { id: number; theme_code: string | null } | null;
+    home_theme: { id: number; theme_code: string | null; app_studio_only: number; show_to_organizer: number } | null;
+    /** Events drawn with this design in the app. */
+    event_count: number;
 }
 
 /** One setting of a component definition (appStudioCatalog.js). */
@@ -94,6 +97,8 @@ export type StudioColors = Record<string, string>;
 /** Everything the builder offers: components, fonts, icon libraries, palettes. */
 export interface StudioCatalog {
     components: StudioComponent[];
+    /** The project library's look, which a new theme starts with; null = none uploaded. */
+    library: { name: string; version: string; headingFontId: number; bodyFontId: number; iconSetId: number; paletteId: number } | null;
     fonts: { id: number; name: string; version: number; weights: string[]; is_active: number }[];
     iconSets: { id: number; name: string; icon_count: number; version: number; is_active: number }[];
     palettes: { id: number; name: string; version: number; light: StudioColors; dark: StudioColors | null; is_active: number }[];
@@ -132,8 +137,6 @@ export const appStudioApi = {
             data: AppStudioTheme[];
             pagination: PaginationMeta;
         },
-    create: async (data: { name: string; event_category_id: number | null }) =>
-        (await apiClient.post(PATH, data)).data.data.theme as AppStudioTheme,
     update: async (id: number, data: Partial<{ name: string; event_category_id: number | null; is_active: number }>) =>
         (await apiClient.put(`${PATH}/${id}`, data)).data.data.theme as AppStudioTheme,
     remove: async (id: number) => {
@@ -145,9 +148,16 @@ export const appStudioApi = {
         (await apiClient.put(`${PATH}/${id}/design`, { schema, revision })).data.data.design as AppStudioDesign,
     publish: async (id: number) =>
         (await apiClient.post(`${PATH}/${id}/publish`)).data.data.design as AppStudioDesign,
+    /** The published design as a picture: the preview of its home theme. */
+    savePicture: async (id: number, version: number, file: File) => {
+        const form = new FormData();
+        form.append('version', String(version));
+        form.append('file', file);
+        await apiClient.post(`${PATH}/${id}/picture`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+    },
     catalog: async () => (await apiClient.get(`${PATH}/catalog`)).data.data.catalog as StudioCatalog,
-    /** Every problem of a design, without saving it. */
-    validate: async (schema: unknown) => (await apiClient.post(`${PATH}/validate`, { schema })).data.data as StudioCheck,
+    /** Every problem of a design (an object or pasted text), without saving it. `forNew`: a theme's first design. */
+    validate: async (schema: unknown, forNew = false) => (await apiClient.post(`${PATH}/validate`, { schema, forNew })).data.data as StudioCheck,
     format: async (ids: { headingFontId?: number | null; bodyFontId?: number | null; iconSetId?: number | null; paletteId?: number | null }) =>
         (await apiClient.get(`${PATH}/format`, {
             params: { heading_font_id: ids.headingFontId || undefined, body_font_id: ids.bodyFontId || undefined, icon_set_id: ids.iconSetId || undefined, palette_id: ids.paletteId || undefined },
@@ -166,24 +176,14 @@ export function useAppStudioDesign(id: number | null) {
         // The builder owns the design once open: no background refetch over unsaved work.
         refetchOnWindowFocus: false,
         staleTime: Infinity,
+        // The builder starts from what is saved now, not from an earlier visit.
+        refetchOnMount: 'always',
     });
 }
 
 /** Refetched on return to the tab: the library may have been edited in another one. */
 export function useAppStudioCatalog() {
     return useQuery({ queryKey: [...KEY, 'catalog'], queryFn: appStudioApi.catalog, refetchOnWindowFocus: true, staleTime: 0 });
-}
-
-export function useCreateAppStudioTheme() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: appStudioApi.create,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: KEY });
-            toast.success('Theme created');
-        },
-        onError: (e) => toast.error(apiMessage(e, 'Could not create the theme.')),
-    });
 }
 
 export function useDeleteAppStudioTheme() {
@@ -200,5 +200,16 @@ export function useDeleteAppStudioTheme() {
 
 export function useInvalidateAppStudio() {
     const queryClient = useQueryClient();
-    return () => queryClient.invalidateQueries({ queryKey: KEY });
+    // Publishing also decides whether the home theme of the design may be offered.
+    return () => Promise.all([KEY, ['home-screen-templates']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+}
+
+/** Replaces a saved design with a checked one, as a draft. The caller asked first. */
+export function useReplaceDesign() {
+    const queryClient = useQueryClient();
+    return async (id: number, schema: unknown) => {
+        const { draft_revision } = await appStudioApi.getDesign(id);
+        queryClient.setQueryData([...KEY, 'design', id], await appStudioApi.saveDesign(id, schema, draft_revision));
+        void queryClient.invalidateQueries({ queryKey: KEY });
+    };
 }

@@ -75,6 +75,12 @@ export interface HomeScreenTemplate {
     creator?: { id: number; full_name: string } | null;
     updater?: { id: number; full_name: string } | null;
     has_pending_approval?: boolean;
+    /** Its App Studio design; null = none yet. */
+    app_studio_theme_id: number | null;
+    /** 1 = made with the short Create Theme form: that design is its only look, so it is offered to clients only once published. */
+    app_studio_only: number;
+    /** Its App Studio design is published: the app draws the events of this theme with it. */
+    design_published?: boolean;
     created_at: string;
     updated_at?: string;
 }
@@ -93,7 +99,8 @@ export type HomeScreenTemplatePayload = Partial<{
     day_images: ThemeDayImage[] | null;
     name: string;
     description: string | null;
-    event_category_id: number;
+    /** null = for every event category. */
+    event_category_id: number | null;
     image_url: string;
     image_name: string | null;
     image_size: number | null;
@@ -169,9 +176,10 @@ const api = {
         const response = await apiClient.patch(`${PATH}/${id}/default`);
         return response.data.data?.homeScreenTemplate ?? response.data.data;
     },
-    /** The theme's App Studio design; the server makes it on the first call. */
-    openDesign: async (id: number): Promise<{ app_studio_theme_id: number; created: boolean }> =>
-        (await apiClient.post(`${PATH}/${id}/design`)).data.data,
+    /** Without a JSON this only copies the theme's name and category to its design. */
+    syncDesign: async (id: number): Promise<void> => {
+        await apiClient.post(`${PATH}/${id}/design`);
+    },
     assignedEvents: async (id: number | string, params?: Record<string, unknown>): Promise<AssignedEventsResult> => {
         const response = await apiClient.get(`${PATH}/${id}/events`, { params });
         return response.data.data;
@@ -232,6 +240,8 @@ export function useUpdateHomeScreenTemplate(onSuccess?: (row: HomeScreenTemplate
     return useMutation({
         mutationFn: api.update,
         onSuccess: (row) => {
+            // The open page (its id comes from the address, as text) shows it at once.
+            queryClient.setQueryData([...KEY, 'detail', String(row.id)], row);
             queryClient.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
             toast.success('Theme updated successfully');
             onSuccess?.(row);
@@ -266,18 +276,64 @@ export function useSetDefaultHomeScreenTemplate(onSuccess?: () => void) {
     });
 }
 
-/** Edit Theme: `onOpen` gets the id of the theme's App Studio design. */
-export function useOpenThemeDesign(onOpen: (designId: number) => void) {
+/**
+ * Create Theme: its details + theme JSON make the theme and its App Studio design together.
+ * `onPending`: this user's new themes wait for approval, so there is nothing to open yet.
+ */
+export function useCreateStudioTheme({ onCreated, onPending, onFailed }: {
+    onCreated: (row: HomeScreenTemplate) => void;
+    onPending: () => void;
+    /** `problems`: everything wrong with the JSON, when that was the reason. */
+    onFailed: (message: string, problems: string[]) => void;
+}) {
     const queryClient = useQueryClient();
+    const refresh = () => {
+        queryClient.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
+        queryClient.invalidateQueries({ queryKey: ['app-studio-themes'] });
+    };
     return useMutation({
-        mutationFn: api.openDesign,
-        onSuccess: ({ app_studio_theme_id }) => {
-            // The design's name may have just followed the theme's.
-            queryClient.invalidateQueries({ queryKey: ['app-studio-themes'] });
-            onOpen(app_studio_theme_id);
+        mutationFn: async (data: HomeScreenTemplatePayload & { schema: string }): Promise<HomeScreenTemplate> =>
+            (await apiClient.post(PATH, { ...data, app_studio_only: 1 })).data.data.homeScreenTemplate,
+        onSuccess: (row) => {
+            refresh();
+            toast.success(`${row.theme_code} created`);
+            onCreated(row);
         },
-        onError: onError(queryClient, 'open'),
+        onError: (error: any) => {
+            if (isApprovalRequired(error)) {
+                refresh();
+                onPending();
+                return;
+            }
+            const answer = error?.response?.data;
+            onFailed(answer?.message || 'Could not create the theme. Try again.', Array.isArray(answer?.errors) ? answer.errors.filter((e: unknown) => typeof e === 'string') : []);
+        },
     });
+}
+
+/** The first App Studio design of a theme that has none, from its theme JSON. */
+export function useAddThemeDesign() {
+    const queryClient = useQueryClient();
+    return async (id: number, schema: string): Promise<void> => {
+        try {
+            await apiClient.post(`${PATH}/${id}/design`, { schema });
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: KEY }),
+                queryClient.invalidateQueries({ queryKey: ['app-studio-themes'] }),
+            ]);
+        } catch (e: any) {
+            throw new Error(e?.response?.data?.message || 'The design could not be saved. Try again.');
+        }
+    };
+}
+
+/** The design's own copy of the theme's name and category follows the theme. */
+export function useSyncDesignName(themeId: number) {
+    const queryClient = useQueryClient();
+    return async () => {
+        await api.syncDesign(themeId);
+        void queryClient.invalidateQueries({ queryKey: ['app-studio-themes'] });
+    };
 }
 
 export function useThemeAssignedEvents(id: number | string | undefined, params?: Record<string, unknown>) {

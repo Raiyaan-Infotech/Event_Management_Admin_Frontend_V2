@@ -148,7 +148,7 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
                                         <TableHeader>
                                             <TableRow className="bg-muted/40">
                                                 <TableHead className="w-[42px]"><Checkbox checked={allTicked} onCheckedChange={(on) => tick(rows.map((r) => r.id), on)} aria-label="Select all on this page" /></TableHead>
-                                                <TableHead className="w-[130px] whitespace-normal">Contact ID / Full Name</TableHead>
+                                                <TableHead className="w-[140px] whitespace-normal">Contact ID / Full Name</TableHead>
                                                 <TableHead className="w-[210px]">Email / Phone</TableHead>
                                                 <TableHead>Message</TableHead>
                                                 <SortHead className="w-[108px]" field="created_at" sort_by="created_at" sort_order={order} onSort={() => { setOrder(order === "ASC" ? "DESC" : "ASC"); setPage(1); }}>Received On</SortHead>
@@ -162,7 +162,7 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
                                                 <TableRow key={r.id} className="text-[13px]">
                                                     <TableCell><Checkbox checked={ticked.has(r.id)} onCheckedChange={(on) => tick([r.id], on)} aria-label={`Select ${r.name}`} /></TableCell>
                                                     <TableCell className="break-words">
-                                                        <button type="button" onClick={() => details(r)} className="text-left underline-offset-2 hover:underline">
+                                                        <button type="button" onClick={() => details(r)} className="w-full text-left underline-offset-2 hover:underline">
                                                             <span className="block font-semibold">#{r.code}</span><span className="block break-words">{r.name}</span>
                                                         </button>
                                                     </TableCell>

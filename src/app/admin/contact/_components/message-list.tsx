@@ -144,16 +144,16 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
                                     ))}
                                 </ul>
                                 <div className="hidden overflow-x-auto rounded-lg border border-border xl:block">
-                                    <Table className="min-w-[1000px] table-fixed [&_td]:px-2.5 [&_th]:px-2.5">
+                                    <Table className="min-w-[940px] table-fixed [&_td]:px-2.5 [&_th]:px-2.5">
                                         <TableHeader>
                                             <TableRow className="bg-muted/40">
                                                 <TableHead className="w-[42px]"><Checkbox checked={allTicked} onCheckedChange={(on) => tick(rows.map((r) => r.id), on)} aria-label="Select all on this page" /></TableHead>
                                                 <TableHead className="w-[140px] whitespace-normal">Contact ID / Full Name</TableHead>
-                                                <TableHead className="w-[210px]">Email / Phone</TableHead>
+                                                <TableHead className="w-[196px]">Email / Phone</TableHead>
                                                 <TableHead>Message</TableHead>
-                                                <SortHead className="w-[108px]" field="created_at" sort_by="created_at" sort_order={order} onSort={() => { setOrder(order === "ASC" ? "DESC" : "ASC"); setPage(1); }}>Received On</SortHead>
-                                                <TableHead className="w-[140px]">Status</TableHead>
-                                                <TableHead className="w-[120px]">Follow-up</TableHead>
+                                                <SortHead className="w-[104px]" field="created_at" sort_by="created_at" sort_order={order} onSort={() => { setOrder(order === "ASC" ? "DESC" : "ASC"); setPage(1); }}>Received On</SortHead>
+                                                <TableHead className="w-[138px]">Status</TableHead>
+                                                <TableHead className="w-[118px]">Follow-up</TableHead>
                                                 <TableHead className="w-[72px] text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>

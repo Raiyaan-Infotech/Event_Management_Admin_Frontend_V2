@@ -148,10 +148,11 @@ export const appStudioApi = {
         (await apiClient.put(`${PATH}/${id}/design`, { schema, revision })).data.data.design as AppStudioDesign,
     publish: async (id: number) =>
         (await apiClient.post(`${PATH}/${id}/publish`)).data.data.design as AppStudioDesign,
-    /** The published design as a picture: the preview of its home theme. */
-    savePicture: async (id: number, version: number, file: File) => {
+    /** The published design as a picture: the preview of its home theme. `day`: of a Multi Day theme. */
+    savePicture: async (id: number, version: number, file: File, day?: number) => {
         const form = new FormData();
         form.append('version', String(version));
+        if (day) form.append('day', String(day));
         form.append('file', file);
         await apiClient.post(`${PATH}/${id}/picture`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
     },

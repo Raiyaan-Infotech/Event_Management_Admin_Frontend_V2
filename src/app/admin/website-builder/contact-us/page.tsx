@@ -37,6 +37,7 @@ import { cn } from '@/lib/utils';
 import { PageLoader } from '@/components/common/page-loader';
 import { useSectionTranslation, handleTranslationSave } from '@/hooks/useSectionTranslation';
 import { useCompanyContactSettings } from '@/hooks/useCompanyWebsiteBuilder';
+import { AlertEmailCard } from './_components/alert-email-card';
 
 type EditorMode = 'static' | 'dynamic';
 type PreviewDevice = 'desktop' | 'mobile';
@@ -274,6 +275,8 @@ export default function ContactUsPage() {
                             </div>
                         </CardContent>
                     </Card>
+
+                    <AlertEmailCard />
 
                     {editorMode === 'static' && enableContactDetails && (
                         <Card className="shadow-xs">

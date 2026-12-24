@@ -4,6 +4,7 @@
  * The picture of a published App Studio design (2026-12-23): the phone of Preview Theme, drawn
  * out of sight at its real size and read back as an image file. It is the preview picture of the
  * design's home theme, so organizers see the design they pick. Loaded only when publishing.
+ * A Multi Day design is drawn once per day (`screenId`).
  */
 
 import { createRoot } from 'react-dom/client';
@@ -79,7 +80,7 @@ async function capture(host: HTMLElement): Promise<Blob> {
 }
 
 /** `design`: as the server answered the publish, so its draft is what was published. */
-export async function designPicture(design: AppStudioDesign, catalog: StudioCatalog): Promise<File> {
+export async function designPicture(design: AppStudioDesign, catalog: StudioCatalog, screenId?: string): Promise<File> {
     const host = document.createElement('div');
     host.className = 'ei-app-studio for-picture';
     host.setAttribute('aria-hidden', 'true');
@@ -90,6 +91,7 @@ export async function designPicture(design: AppStudioDesign, catalog: StudioCata
         root.render(
             <AppStudio
                 viewOnly
+                startScreen={screenId}
                 initialSchema={design.draft}
                 meta={{ id: design.id, name: design.name, version: design.version }}
                 catalog={catalog}

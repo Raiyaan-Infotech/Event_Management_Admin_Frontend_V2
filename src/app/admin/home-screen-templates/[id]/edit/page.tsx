@@ -37,7 +37,7 @@ export default function EditThemePage() {
 
 /** The theme's design. `none`: it never had one, or it was deleted in App Studio. */
 function useThemeDesign(theme: HomeScreenTemplate) {
-    const id = isMultiTheme(theme) ? null : theme.app_studio_theme_id;
+    const id = isMultiTheme(theme) && !isStudioTheme(theme) ? null : theme.app_studio_theme_id;
     const { data, error, isFetchedAfterMount, refetch } = useAppStudioDesign(id);
     const gone = (error as { response?: { status?: number } } | null)?.response?.status === 404;
     return {
@@ -192,11 +192,11 @@ function StudioPanel({ theme, saved, active, showLook, onDirty, saveRef, back }:
     const saveFirst = useSaveFirstDesign(theme, design);
     const syncName = useSyncDesignName(theme.id);
 
-    if (isMultiTheme(theme)) {
+    if (isMultiTheme(theme) && !isStudioTheme(theme)) {
         return (
             <Card className="mx-auto mt-6 max-w-md space-y-2 p-6 text-center">
-                <p className="font-semibold">Multi Day themes are not in App Studio yet</p>
-                <p className="text-sm text-muted-foreground">App Studio makes Single Day designs only for now. Edit this theme and its day pictures in the Content tab.</p>
+                <p className="font-semibold">This Multi Day theme is not in App Studio</p>
+                <p className="text-sm text-muted-foreground">Its day designs are part of the mobile app. Edit its details and day pictures in the Content tab.</p>
             </Card>
         );
     }

@@ -119,7 +119,10 @@ export default function Builder({ design, draft, catalog, back, onDirty, saveRef
         if (!next.home_theme) return null;
         try {
             const { designPicture } = await import('./design-picture');
-            await appStudioApi.savePicture(id, next.version, await designPicture(next, catalog));
+            const days = ((next.draft?.screens ?? []) as { id: string; day?: number }[]).filter((s) => s.day);
+            if (!days.length) await appStudioApi.savePicture(id, next.version, await designPicture(next, catalog));
+            // One after the other: each is drawn in this page.
+            for (const s of days) await appStudioApi.savePicture(id, next.version, await designPicture(next, catalog, s.id), s.day);
             return null;
         } catch (e) {
             const reason = apiMessage(e, e instanceof Error && !('isAxiosError' in e) ? e.message : 'It could not be saved.');

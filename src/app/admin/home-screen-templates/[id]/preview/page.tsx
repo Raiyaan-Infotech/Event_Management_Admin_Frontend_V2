@@ -65,7 +65,8 @@ function Preview({ theme: t }: { theme: HomeScreenTemplate }) {
                         {isStudioTheme(t) ? <DesignPreview designId={t.app_studio_theme_id} /> : <ThemePhone key={`${t.id}-${day}`} src={shown} size={300} />}
                         <Arrow to={next} dir="next" />
                     </div>
-                    {multi ? (
+                    {/* A drawn design has its own list of days above the phone. */}
+                    {multi && !isStudioTheme(t) ? (
                         <div className="mt-4 flex flex-wrap justify-center gap-1.5" role="tablist" aria-label="Event day">
                             {t.day_images.map((d) => (
                                 <button

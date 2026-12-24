@@ -5,7 +5,7 @@ import type { Paginated } from '@/hooks/use-menu-management';
 
 export type NotificationChannel = 'email' | 'whatsapp' | 'in_app' | 'push';
 export type TemplateType = 'transactional' | 'campaign' | 'custom';
-export type TemplateAudience = 'organizer' | 'guest' | 'participant' | 'contact_person';
+export type TemplateAudience = 'organizer' | 'guest' | 'participant' | 'contact_person' | 'admin';
 export type WhatsAppCategory = 'utility' | 'authentication' | 'marketing';
 export type WhatsAppHeaderType = 'none' | 'text';
 

@@ -18,6 +18,7 @@ export const AUDIENCE_LABELS: Record<TemplateAudience, string> = {
     guest: 'Organizer to Guests',
     participant: 'Organizer to Participants',
     contact_person: 'Organizer to Contact Person',
+    admin: 'System to Admin Team',
 };
 
 export const AUDIENCES = Object.keys(AUDIENCE_LABELS) as TemplateAudience[];

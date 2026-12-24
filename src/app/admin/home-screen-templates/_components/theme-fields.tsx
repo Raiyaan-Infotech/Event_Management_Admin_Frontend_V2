@@ -51,12 +51,11 @@ export function DescriptionField({ value, optional, disabled, onChange }: { valu
     );
 }
 
-export function ThemeTypeField({ value, locked, note, multiNote, onChange }: {
+export function ThemeTypeField({ value, locked, note, onChange }: {
     value: ThemeScreenType;
     /** The other type cannot be chosen. */
     locked?: boolean;
     note?: string;
-    multiNote?: string;
     onChange?: (value: ThemeScreenType) => void;
 }) {
     return (
@@ -87,7 +86,6 @@ export function ThemeTypeField({ value, locked, note, multiNote, onChange }: {
                             <span className="min-w-0">
                                 <span className={cn('flex flex-wrap items-center gap-1.5 text-sm font-semibold', on && 'text-primary')}>
                                     <Icon className="h-4 w-4" />{label}
-                                    {v === 'multi' && multiNote ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{multiNote}</span> : null}
                                 </span>
                                 <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span>
                             </span>

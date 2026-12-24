@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Eye, FileText, Mail, Phone, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -20,6 +20,8 @@ const STATUSES = Object.keys(FOLLOW_UP_STATUS) as FollowUpStatus[];
 const LEGEND: FollowUpStatus[] = ["scheduled", "completed", "overdue", "cancelled"];
 const hourText = (h: number) => `${h % 12 || 12}${h < 12 ? " AM" : " PM"}`;
 const PER_CELL = 2;
+/** Width of the hour names in the week view; they stay put while the days scroll. */
+const HOUR_COL = 58;
 
 function daysShown(mode: Mode, day: string) {
     if (mode === "day") return [day];
@@ -187,19 +189,34 @@ function Hours({ days, day, byDay, onDay }: GridProps) {
     const taken = days.flatMap((d) => (byDay.get(d) ?? []).map((f) => hourOf(f.scheduled_at, tz)));
     const start = Math.min(9, ...taken), end = Math.max(18, ...taken);
     const hours = Array.from({ length: end - start + 1 }, (_, i) => start + i);
-    const cols = { gridTemplateColumns: week ? "58px repeat(7, minmax(0, 1fr))" : "92px minmax(0, 1fr)" };
+    // On a phone the week is wider than the screen: open it at the chosen day, and later only
+    // move when that day is out of sight (the Today button), not under a finger that taps a day.
+    const box = useRef<HTMLDivElement>(null);
+    const chosen = useRef<HTMLButtonElement>(null);
+    const first = days[0];
+    const shownWeek = useRef("");
+    useLayoutEffect(() => {
+        const at = box.current, col = chosen.current;
+        if (at && col) {
+            const left = col.offsetLeft - HOUR_COL;
+            const seen = left >= at.scrollLeft && col.offsetLeft + col.offsetWidth <= at.scrollLeft + at.clientWidth;
+            if (shownWeek.current !== first || !seen) at.scrollLeft = left;
+        }
+        shownWeek.current = week ? first : "";
+    }, [first, day, week]);
+    const cols = { gridTemplateColumns: week ? `${HOUR_COL}px repeat(7, minmax(0, 1fr))` : "92px minmax(0, 1fr)" };
     return (
-        <div className="overflow-x-auto rounded-lg border border-border" tabIndex={week ? 0 : undefined} role="region" aria-label={week ? "Week by hour" : "Day by hour"}>
+        <div ref={box} className="relative overflow-x-auto rounded-lg border border-border" tabIndex={week ? 0 : undefined} role="region" aria-label={week ? "Week by hour" : "Day by hour"}>
             <div className={cn(week && "min-w-[680px]")}>
                 {week ? (
                     <div className="grid bg-muted/40 text-center text-xs font-semibold" style={cols}>
-                        <div className="px-2 py-2 text-left text-xs leading-5">Time ({zone})</div>
-                        {days.map((d) => <button key={d} type="button" aria-pressed={d === day} onClick={() => onDay(d)} className={cn("border-l border-border py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", d === day && "bg-blue-500/20 text-blue-700 dark:text-blue-300")}>{dayText(d, { weekday: "short", month: "short", day: "numeric" })}</button>)}
+                        <div className="sticky left-0 z-10 bg-muted px-2 py-2 text-left text-xs leading-5">Time ({zone})</div>
+                        {days.map((d) => <button key={d} ref={d === day ? chosen : undefined} type="button" aria-pressed={d === day} onClick={() => onDay(d)} className={cn("border-l border-border py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", d === day && "bg-blue-500/20 text-blue-700 dark:text-blue-300")}>{dayText(d, { weekday: "short", month: "short", day: "numeric" })}</button>)}
                     </div>
                 ) : null}
                 {hours.map((h) => (
                     <div key={h} className={cn("grid border-border", (week || h !== start) && "border-t")} style={cols}>
-                        <div className="px-2 py-2.5 text-xs font-medium">{week ? hourText(h) : `${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"} ${zone}`}</div>
+                        <div className={cn("px-2 py-2.5 text-xs font-medium", week && "sticky left-0 z-10 bg-card")}>{week ? hourText(h) : `${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"} ${zone}`}</div>
                         {days.map((d) => (
                             <div key={d} className={cn("min-h-[42px] min-w-0 space-y-1 border-l border-border p-1", week && d === day && "bg-blue-500/10")}>
                                 {(byDay.get(d) ?? []).filter((f) => hourOf(f.scheduled_at, tz) === h).map((f) => (

@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDebounce } from "@/hooks/use-debounce";
-import { ContactRow, ContactStatus, contactError, useContactList } from "@/hooks/use-contacts";
+import { ContactRow, ContactStatus, contactError, useContactList, useContactStats } from "@/hooks/use-contacts";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -78,6 +78,7 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
     const query = useMemo(() => ({
         search: search || undefined, status: filters.status, date_from: filters.date_from || undefined, date_to: filters.date_to || undefined,
     }), [search, filters.status, filters.date_from, filters.date_to]);
+    const hidden = useContactStats().data?.archived_spam ?? 0;
     const list = useContactList({ ...query, page, limit: 10, sort_order: order });
     const rows = list.data?.data ?? [];
     const info = list.data?.pagination;
@@ -116,7 +117,10 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
                 : !list.data ? <LoadingLines rows={6} />
                     : !rows.length ? (filtered
                         ? <Empty title="No messages match these filters" action={<Button variant="outline" size="sm" onClick={() => change(NO_FILTERS)}>Reset filters</Button>} />
-                        : <Empty title="No contact messages yet" hint="Messages sent from the contact form on your website appear here." />)
+                        : hidden ? <Empty
+                            title="No open messages" hint={`${hidden === 1 ? "The only message is" : `All ${hidden} messages are`} archived or marked as spam.`}
+                            action={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => change({ status: "archived" })}>Show archived</Button><Button variant="outline" size="sm" onClick={() => change({ status: "spam" })}>Show spam</Button></div>}
+                        /> : <Empty title="No contact messages yet" hint="Messages sent from the contact form on your website appear here." />)
                         : (
                             <div aria-busy={list.isPlaceholderData} className={cn("transition-opacity", list.isPlaceholderData && "opacity-60")}>
                                 {/* Phone and small tablet: cards, so nothing scrolls sideways. */}
@@ -151,7 +155,7 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
                                                 <TableHead className="w-[140px] whitespace-normal">Contact ID / Full Name</TableHead>
                                                 <TableHead className="w-[196px]">Email / Phone</TableHead>
                                                 <TableHead>Message</TableHead>
-                                                <SortHead className="w-[104px]" field="created_at" sort_by="created_at" sort_order={order} onSort={() => { setOrder(order === "ASC" ? "DESC" : "ASC"); setPage(1); }}>Received On</SortHead>
+                                                <SortHead className="w-[116px] [&_button]:font-semibold [&_button]:uppercase [&_button]:tracking-wider" field="created_at" sort_by="created_at" sort_order={order} onSort={() => { setOrder(order === "ASC" ? "DESC" : "ASC"); setPage(1); }}>Received On</SortHead>
                                                 <TableHead className="w-[138px]">Status</TableHead>
                                                 <TableHead className="w-[118px]">Follow-up</TableHead>
                                                 <TableHead className="w-[72px] text-right">Actions</TableHead>

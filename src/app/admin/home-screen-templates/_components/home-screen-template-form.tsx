@@ -112,7 +112,7 @@ export function HomeScreenTemplateForm({ initial, designCard, onDirty, back }: {
     const isMulti = form.screen_type === 'multi';
     // The type is fixed while events use the theme (server refuses it too).
     const typeInUse = isEdit && (initial?.assigned_events ?? 0) > 0;
-    // Made in App Studio: no screenshot needed, Single Day, offered to organizers once its design is published.
+    // Made in App Studio: its pictures come from the design, its type is fixed, and it is offered to organizers once its design is published.
     const studio = !!initial && isStudioTheme(initial);
     const unpublished = !!initial && needsPublish(initial);
     // Saved without a category: it is for every event category.
@@ -140,7 +140,7 @@ export function HomeScreenTemplateForm({ initial, designCard, onDirty, back }: {
         setForm(next);
         setLocalUrl(null);
         // Only a copy: App Studio brings it up to date on its next save as well.
-        if (row.app_studio_theme_id && row.screen_type === 'single') void syncDesignName().catch(() => undefined);
+        if (row.app_studio_theme_id && (row.screen_type === 'single' || isStudioTheme(row))) void syncDesignName().catch(() => undefined);
     });
     const busy = createTpl.isPending || updateTpl.isPending;
 
@@ -233,7 +233,7 @@ export function HomeScreenTemplateForm({ initial, designCard, onDirty, back }: {
             event_category_id: !form.event_category_id && !forAll,
             sort_order: !isDisplayOrder(form.sort_order),
             image_url: !isMulti && !studio && !form.image_url,
-            day_images: isMulti && form.day_images.length < MAX_THEME_DAYS,
+            day_images: isMulti && !studio && form.day_images.length < MAX_THEME_DAYS,
         };
         setErrors(next);
         if (next.theme_code && code) {
@@ -258,9 +258,9 @@ export function HomeScreenTemplateForm({ initial, designCard, onDirty, back }: {
             is_default: form.is_default ? 1 : 0,
             show_to_organizer: form.show_to_organizer ? 1 : 0,
             screen_type: form.screen_type,
-            // Multi Day: the server makes Day 1 the main screenshot.
+            // Multi Day: the server makes Day 1 the main screenshot. App Studio's own day pictures are not sent.
             ...(isMulti
-                ? { day_images: form.day_images }
+                ? studio ? {} : { day_images: form.day_images }
                 // No new screenshot: not sent, or this form would put back the one from before a publish.
                 : isEdit && !localUrl ? { day_images: null }
                 : { day_images: null, image_url: form.image_url, image_name: form.image_name || null, image_size: form.image_size }),
@@ -473,7 +473,7 @@ export function HomeScreenTemplateForm({ initial, designCard, onDirty, back }: {
                         <ThemeTypeField
                             value={form.screen_type}
                             locked={typeLocked}
-                            note={typeInUse ? 'The theme type cannot be changed while events use this theme.' : typeLocked ? 'App Studio makes Single Day themes only for now.' : undefined}
+                            note={typeInUse ? 'The theme type cannot be changed while events use this theme.' : typeLocked ? 'The type of a theme made in App Studio cannot be changed: its design is made for it.' : undefined}
                             onChange={(v) => { setField('screen_type', v); setErrors((prev) => ({ ...prev, image_url: false, day_images: false })); }}
                         />
                     </div>

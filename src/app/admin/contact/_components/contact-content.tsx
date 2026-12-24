@@ -53,6 +53,7 @@ export default function ContactContent() {
     const search = useSearchParams();
     const view = search.get("view") === "follow-ups" ? "follow-ups" : "list";
     const followUpId = Number(search.get("follow_up")) || null;
+    const messageId = Number(search.get("message")) || null;
 
     const { hasPermission } = usePermissionCheck();
     const canEdit = hasPermission("contact.edit");
@@ -68,13 +69,16 @@ export default function ContactContent() {
     } : null), [options.data, canEdit, canDelete]);
 
     const setView = (next: string) => { setToExport(null); router.replace(next === "list" ? pathname : `${pathname}?view=${next}`, { scroll: false }); };
-    // The bell links to one follow-up: /admin/contact?view=follow-ups&follow_up=48
-    const shown: Modal | null = modal ?? (followUpId ? { kind: "fu-details", id: followUpId } : null);
-    const inPage = useMemo(() => (page && followUpId ? {
-        ...page,
-        open: (m: Modal) => { setModal(m); router.replace(`${pathname}?view=follow-ups`, { scroll: false }); },
-        close: () => { setModal(null); router.replace(`${pathname}?view=follow-ups`, { scroll: false }); },
-    } : page), [page, followUpId, pathname, router]);
+    // The bell links to one follow-up, /admin/contact?view=follow-ups&follow_up=48; the bell and
+    // the alert email link to one message, /admin/contact?message=124
+    const linked = useMemo<Modal | null>(() => (followUpId ? { kind: "fu-details", id: followUpId } : messageId ? { kind: "details", id: messageId } : null), [followUpId, messageId]);
+    const shown = modal ?? linked;
+    const inPage = useMemo(() => {
+        if (!page || !linked) return page;
+        // Only the address changes, so not router.replace: that asks the server first and the drawer would wait.
+        const leave = (next: Modal | null) => { setModal(next); window.history.replaceState(null, "", view === "list" ? pathname : `${pathname}?view=${view}`); };
+        return { ...page, open: leave, close: () => leave(null) };
+    }, [page, linked, view, pathname]);
 
     return (
         <div className="space-y-5">

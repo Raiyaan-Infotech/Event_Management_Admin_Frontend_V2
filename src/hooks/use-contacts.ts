@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { toast } from '@/lib/toast';
@@ -90,10 +91,14 @@ export interface FollowUpHistory {
 export interface ReplyOptions {
     to: string;
     subject: string;
-    senders: { id: string; email: string }[];
+    /** `no_reply` = answers to this address reach nobody. */
+    senders: { id: string; email: string; no_reply: boolean }[];
     not_set_up: string | null;
     templates: { id: number; name: string; is_default: boolean; subject: string; body: string }[];
 }
+/** What the admin bell shows of this module. */
+export interface NewMessage { id: number; code: string; name: string; text: string; created_at: string }
+export interface ContactAlerts { count: number; items: FollowUp[]; new_messages?: { count: number; items: NewMessage[] } }
 export interface PageInfo { page: number; limit: number; totalItems: number; totalPages: number }
 export type WhenPayload = { date: string; time: string; timezone: string; reminder_minutes: number };
 export type FollowUpPayload = WhenPayload & { title: string; channel: Channel; notes: string };
@@ -122,7 +127,14 @@ export const useContactStats = () => useQuery({ queryKey: [...KEY, 'stats'], que
 export const useContactList = (params: Params, enabled = true) => useQuery({
     queryKey: [...KEY, 'list', params], queryFn: () => getPage<ContactRow[]>(MESSAGES, params), placeholderData: keepPreviousData, enabled, ...FRESH,
 });
-export const useContact = (id: number) => useQuery({ queryKey: [...KEY, 'details', id], queryFn: () => get<ContactDetails>(`${MESSAGES}/${id}`), ...FRESH });
+/** Loading a message marks it as opened on the server, so the bell is asked again at once. */
+export const useContact = (id: number) => {
+    const queryClient = useQueryClient();
+    const query = useQuery({ queryKey: [...KEY, 'details', id], queryFn: () => get<ContactDetails>(`${MESSAGES}/${id}`), ...FRESH });
+    const { isSuccess } = query;
+    useEffect(() => { if (isSuccess) queryClient.invalidateQueries({ queryKey: [...KEY, 'reminders'] }); }, [isSuccess, queryClient]);
+    return query;
+};
 export const useReplyOptions = (id: number) => useQuery({ queryKey: [...KEY, 'reply', id], queryFn: () => get<ReplyOptions>(`${MESSAGES}/${id}/reply`), ...FRESH });
 export const useFollowUpHistory = (contactId: number) => useQuery({
     queryKey: [...KEY, 'follow-ups-of', contactId], queryFn: () => get<FollowUpHistory>(`${MESSAGES}/${contactId}/follow-ups`), ...FRESH,
@@ -146,15 +158,21 @@ export const useClosedFollowUps = (params: Params) => useQuery({
 });
 export const useFollowUp = (id: number) => useQuery({ queryKey: [...KEY, 'follow-up', id], queryFn: () => get<FollowUpDetails>(`${FOLLOW_UPS}/${id}`), ...FRESH });
 
-/** The bell: follow-ups whose reminder time has come. Asked again every minute. */
-export const useFollowUpReminders = (enabled: boolean) => useQuery({
-    queryKey: [...KEY, 'reminders'], queryFn: () => get<{ count: number; items: FollowUp[] }>(`${FOLLOW_UPS}/reminders`), refetchInterval: 60 * 1000, retry: false, enabled, ...FRESH,
+/** The bell: messages nobody has opened and follow-ups whose reminder time has come. Asked again every minute. */
+export const useContactAlerts = (enabled: boolean) => useQuery({
+    queryKey: [...KEY, 'reminders'], queryFn: () => get<ContactAlerts>(`${FOLLOW_UPS}/reminders`), refetchInterval: 60 * 1000, retry: false, enabled, ...FRESH,
+});
+
+/** Who is emailed about each new message ("" = nobody). Website Builder -> Contact Us. */
+export const useAlertEmail = (enabled: boolean) => useQuery({
+    queryKey: [...KEY, 'alert-email'], queryFn: () => get<{ email: string }>(`${MESSAGES}/alert-email`), enabled, ...FRESH,
 });
 
 /* ----------------------------------------------------------------- writes -- */
 
 export interface ContactWrite { method: 'post' | 'put' | 'patch' | 'delete'; url: string; body?: unknown }
 export const contactWrites = {
+    alertEmail: (email: string): ContactWrite => ({ method: 'put', url: `${MESSAGES}/alert-email`, body: { email } }),
     status: (id: number, body: { status: ContactStatus; note: string; record: boolean }): ContactWrite => ({ method: 'patch', url: `${MESSAGES}/${id}/status`, body }),
     archive: (id: number, reason: string): ContactWrite => ({ method: 'post', url: `${MESSAGES}/${id}/archive`, body: { reason } }),
     spam: (id: number, body: { reason: string; notes: string }): ContactWrite => ({ method: 'post', url: `${MESSAGES}/${id}/spam`, body }),

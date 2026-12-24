@@ -23,6 +23,19 @@ const MAX = 2000;
 
 const whenOf = (f: FollowUp): WhenPayload => ({ date: dayOf(f.scheduled_at, f.timezone), time: clockOf(f.scheduled_at, f.timezone), timezone: f.timezone, reminder_minutes: f.reminder_minutes });
 
+/** A follow-up is the team's own reminder: said where it is written. */
+const ReminderOnly = () => (
+    <p className="flex items-start gap-2 rounded-lg bg-blue-500/10 px-3 py-2.5 text-[13px] text-blue-700 dark:text-blue-300">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> This is a reminder for you and your team. Nothing is sent to the customer.
+    </p>
+);
+
+/** A new date or time takes the server's "already passed" message away; saving asks again. */
+const whenChange = (setWhen: (v: WhenPayload) => void, write: ReturnType<typeof useContactWrite>) => (v: WhenPayload) => {
+    setWhen(v);
+    if (write.isError) write.reset();
+};
+
 function WhenFields({ value, onChange, labels = ["Date", "Time"], required = true }: { value: WhenPayload; onChange: (v: WhenPayload) => void; labels?: [string, string]; required?: boolean }) {
     const { options } = useContactPage();
     const { data: zones, isPending } = useTimezones();
@@ -100,6 +113,7 @@ export function SchedulePopup({ contact: given, day }: { contact?: ContactCardIn
     const [channel, setChannel] = useState<Channel>("email");
     const [when, setWhen] = useState<WhenPayload>(() => ({ date: day ?? "", time: firstTime(day, tz), timezone: tz, reminder_minutes: 30 }));
     const [notes, setNotes] = useState("");
+    const changeWhen = whenChange(setWhen, write);
     const ready = contact && title.trim() && when.date && when.time;
     const save = () => contact && write.mutate(contactWrites.schedule({ ...when, contact_id: contact.id, title, channel, notes }), { onSuccess: close });
     const name = (c: ContactCardInfo) => `${c.name} — #${c.code}`;
@@ -107,6 +121,7 @@ export function SchedulePopup({ contact: given, day }: { contact?: ContactCardIn
         <Popup title="Schedule New Follow-up" onClose={close} className="max-w-[720px]"
             footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button disabled={!ready} isLoading={write.isPending} onClick={save}>Schedule Follow-up</Button></>}>
             <div className="space-y-4">
+                <ReminderOnly />
                 <div className="grid items-start gap-4 sm:grid-cols-2">
                     <Field label="Select Contact" required htmlFor="fu-contact">
                         <Combobox id="fu-contact" value={contact ? String(contact.id) : ""} label={contact ? name(contact) : ""} placeholder="Search a contact" loading={found.isFetching}
@@ -116,7 +131,7 @@ export function SchedulePopup({ contact: given, day }: { contact?: ContactCardIn
                 </div>
                 <Field label="Follow-up Title" required htmlFor="fu-title"><Input id="fu-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter follow-up title" /></Field>
                 <ChannelField value={channel} onChange={setChannel} />
-                <WhenFields value={when} onChange={setWhen} labels={["Follow-up Date", "Time"]} />
+                <WhenFields value={when} onChange={changeWhen} labels={["Follow-up Date", "Time"]} />
                 <Field label="Notes" htmlFor="fu-notes"><Textarea id="fu-notes" rows={3} maxLength={MAX} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Add notes..." /></Field>
             </div>
             <FormError message={write.isError ? contactError(write.error) : undefined} />
@@ -133,15 +148,17 @@ export function EditPopup({ f }: { f: FollowUp }) {
     const [channel, setChannel] = useState<Channel>(f.channel);
     const [when, setWhen] = useState(() => whenOf(f));
     const [notes, setNotes] = useState(f.notes ?? "");
+    const changeWhen = whenChange(setWhen, write);
     const save = () => write.mutate(contactWrites.editFollowUp(f.id, { ...when, title, channel, notes }), { onSuccess: close });
     return (
         <Popup title="Edit Follow-up" onClose={close} className="max-w-[640px]"
             footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button disabled={!title.trim() || !notes.trim() || !when.date || !when.time} isLoading={write.isPending} onClick={save}>Save Changes</Button></>}>
             <div className="space-y-4">
+                <ReminderOnly />
                 <FollowUpCard f={f} />
                 <Field label="Follow-up Title" required htmlFor="fu-title"><Input id="fu-title" data-autofocus maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
                 <ChannelField value={channel} onChange={setChannel} />
-                <WhenFields value={when} onChange={setWhen} />
+                <WhenFields value={when} onChange={changeWhen} />
                 <Field label="Follow-up Notes" required htmlFor="fu-notes"><Textarea id="fu-notes" rows={3} maxLength={MAX} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
             </div>
             <FormError message={write.isError ? contactError(write.error) : undefined} />
@@ -154,13 +171,14 @@ export function ReschedulePopup({ f }: { f: FollowUp }) {
     const write = useContactWrite();
     const [when, setWhen] = useState(() => whenOf(f));
     const [reason, setReason] = useState("");
+    const changeWhen = whenChange(setWhen, write);
     const save = () => write.mutate(contactWrites.reschedule(f.id, { ...when, reason }), { onSuccess: close });
     return (
         <Popup title="Reschedule Follow-up" subtitle={`Follow-up #${f.code} — ${f.contact.name}`} onClose={close} className="max-w-[640px]"
             footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button disabled={!when.date || !when.time} isLoading={write.isPending} onClick={save}>Reschedule</Button></>}>
             <div className="space-y-4">
                 <FollowUpCard f={f} when />
-                <section><BoxTitle>New Schedule</BoxTitle><WhenFields value={when} onChange={setWhen} labels={["New Date", "New Time"]} /></section>
+                <section><BoxTitle>New Schedule</BoxTitle><WhenFields value={when} onChange={changeWhen} labels={["New Date", "New Time"]} /></section>
                 <Field label="Reschedule Reason" htmlFor="fu-reason"><Textarea id="fu-reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Enter the reason..." /></Field>
                 <p className="flex items-center gap-2 rounded-lg bg-blue-500/10 px-3 py-2.5 text-[13px] text-blue-700 dark:text-blue-300"><Info className="h-4 w-4 shrink-0" aria-hidden /> Existing reminder will be updated.</p>
             </div>

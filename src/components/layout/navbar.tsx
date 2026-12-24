@@ -22,7 +22,7 @@ import { TopHeader } from "@/components/layout/top-header";
 import Breadcrumb from "@/components/layout/breadcrumb";
 import { useAuth, useLogout } from "@/hooks";
 import { usePendingCount, useApprovals } from "@/hooks/use-approvals";
-import { useFollowUpReminders } from "@/hooks/use-contacts";
+import { useContactAlerts } from "@/hooks/use-contacts";
 import { usePermissionCheck } from "@/hooks/use-permission";
 
 export default function AdminNavbar() {
@@ -31,12 +31,14 @@ export default function AdminNavbar() {
   const logoutMutation = useLogout();
   const { data: pendingCount = 0 } = usePendingCount();
   const { data: recentApprovals } = useApprovals({ is_active: 2, limit: 5 });
-  // Approvals are for super_admin / developer; follow-up reminders for whoever sees Contact Messages.
+  // Approvals are for super_admin / developer; new messages and follow-up reminders for whoever sees Contact Messages.
   const seesApprovals = (user?.role?.level ?? 0) >= 100 || user?.role?.slug === "super_admin" || user?.role?.slug === "developer";
   const seesContacts = usePermissionCheck().hasPermission("contact.view");
-  const { data: reminders } = useFollowUpReminders(seesContacts);
+  const { data: reminders } = useContactAlerts(seesContacts);
+  const newMessages = reminders?.new_messages;
+  const newCount = newMessages?.count ?? 0;
   const reminderCount = reminders?.count ?? 0;
-  const bellCount = (seesApprovals ? pendingCount : 0) + reminderCount;
+  const bellCount = (seesApprovals ? pendingCount : 0) + newCount + reminderCount;
   const isWebsiteBuilder = pathname?.includes('website-builder') || pathname?.includes('website-preview');
 
   const handleLogout = () => {
@@ -93,7 +95,7 @@ export default function AdminNavbar() {
               <span className="hidden sm:inline">Preview Website</span>
             </Link>
           </Button>
-          {/* Bell: follow-up reminders (Contact Messages) and pending approvals */}
+          {/* Bell: new contact messages, follow-up reminders and pending approvals */}
           {(seesApprovals || seesContacts) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -107,6 +109,38 @@ export default function AdminNavbar() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-[calc(100vw-2rem)] sm:w-[340px] max-h-[400px] overflow-y-auto">
+                {newCount > 0 && (
+                  <>
+                    <DropdownMenuLabel className="flex items-center justify-between">
+                      <span>New Contact Messages</span>
+                      <Badge variant="secondary" className="text-xs">{newCount}</Badge>
+                    </DropdownMenuLabel>
+                    {newMessages?.items.map((m) => (
+                      <DropdownMenuItem key={m.id} asChild>
+                        <Link href={`/admin/contact?message=${m.id}`} className="flex items-start gap-3 py-2">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/10">
+                            <Mail className="h-4 w-4 text-emerald-700 dark:text-emerald-300" />
+                          </div>
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <span className="truncate text-sm font-medium">{m.name}</span>
+                            <span className="truncate text-xs text-muted-foreground">{m.text}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(m.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                            </span>
+                          </div>
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
+                    {newMessages && newCount > newMessages.items.length && (
+                      <DropdownMenuItem asChild>
+                        <Link href="/admin/contact" className="justify-center text-center font-medium text-primary">
+                          View all messages
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                    {(reminderCount > 0 || seesApprovals) && <DropdownMenuSeparator />}
+                  </>
+                )}
                 {reminderCount > 0 && (
                   <>
                     <DropdownMenuLabel className="flex items-center justify-between">
@@ -132,8 +166,8 @@ export default function AdminNavbar() {
                     {seesApprovals && <DropdownMenuSeparator />}
                   </>
                 )}
-                {!seesApprovals && reminderCount === 0 && (
-                  <div className="py-4 text-center text-sm text-muted-foreground">No follow-up reminders</div>
+                {!seesApprovals && newCount + reminderCount === 0 && (
+                  <div className="py-4 text-center text-sm text-muted-foreground">No new messages or reminders</div>
                 )}
                 {seesApprovals && (
                   <>

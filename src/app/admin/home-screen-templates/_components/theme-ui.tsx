@@ -40,8 +40,8 @@ export type EditTab = 'content' | 'studio';
 export const isActiveTheme = (t: Pick<HomeScreenTemplate, 'is_active'>) => Number(t.is_active) === 1;
 export const isMultiTheme = (t: Pick<HomeScreenTemplate, 'screen_type'>) => t.screen_type === 'multi';
 
-/** Edit Theme opens App Studio first. A Multi Day theme is not in App Studio yet: Content. */
-export const editThemeHref = (t: HomeScreenTemplate, from?: EditOrigin) => themeRoutes.edit(t.id, from, isMultiTheme(t) ? 'content' : 'studio');
+/** Edit Theme opens App Studio first. The older Multi Day themes are coded in the app: Content. */
+export const editThemeHref = (t: HomeScreenTemplate, from?: EditOrigin) => themeRoutes.edit(t.id, from, isMultiTheme(t) && !isStudioTheme(t) ? 'content' : 'studio');
 
 /**
  * Made in App Studio with the short Create Theme form: its design is its only look. The other

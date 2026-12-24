@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useRef, useState } from "react";
-import { Paperclip, X } from "lucide-react";
+import { Info, Paperclip, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -50,6 +50,7 @@ function ReplyForm({ contact, options }: { contact: ContactRow; options: ReplyOp
     /** Asked before typed text is lost: closing, or another template. */
     const [losing, setLosing] = useState<{ template?: string } | null>(null);
     const picker = useRef<HTMLInputElement>(null);
+    const sender = options.senders.find((s) => s.id === from);
 
     const applyTemplate = (id: string) => {
         setTemplate(id);
@@ -92,6 +93,12 @@ function ReplyForm({ contact, options }: { contact: ContactRow; options: ReplyOp
                             <SelectContent>{options.senders.map((s) => <SelectItem key={s.id} value={s.id}>{s.email}</SelectItem>)}</SelectContent>
                         </Select>
                     </Line>
+                    {sender ? (
+                        <p className="flex items-start gap-2 rounded-lg bg-blue-500/10 px-3 py-2.5 text-[13px] text-blue-700 dark:text-blue-300">
+                            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                            <span>This is a one-way email. A line at its end asks the customer not to reply and to use the contact form instead.{sender.no_reply ? " You will not receive an answer by email." : ` An answer would still go to ${sender.email}.`}</span>
+                        </p>
+                    ) : null}
                     <Line label="Subject" required htmlFor="reply-subject"><Input id="reply-subject" data-autofocus maxLength={200} value={subject} onChange={(e) => setSubject(e.target.value)} /></Line>
                     <Line label="Select Template">
                         <Select value={template} onValueChange={(id: string) => { if (id !== template) { if (edited) setLosing({ template: id }); else applyTemplate(id); } }}>

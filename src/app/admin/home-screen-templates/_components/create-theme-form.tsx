@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * Create Theme (2026-12-23): the theme's details and its JSON. Next makes a Single
- * Day theme with exactly that design (or nothing) and opens it in the App Studio tab of Edit
- * Theme. Theme ID, default and organizer selection are in its Content tab. Multi Day creation comes later: its form
- * (home-screen-template-form.tsx) is kept and still edits the Multi Day themes there are.
+ * Create Theme (2026-12-23): the theme's details and its JSON. Next makes a theme with exactly
+ * that design (or nothing) and opens it in the App Studio tab of Edit Theme. Theme ID, default
+ * and organizer selection are in its Content tab. Multi Day (2026-12-24): a JSON with a screen for
+ * each of the 7 days.
  */
 
 import { useRef, useState } from 'react';
@@ -16,7 +16,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useEventCategories } from '@/hooks/use-menu-management';
-import { useCreateStudioTheme } from '@/hooks/use-home-screen-templates';
+import { useCreateStudioTheme, type ThemeScreenType } from '@/hooks/use-home-screen-templates';
 import { ThemeJsonField, useThemeJson } from './theme-json';
 import { DescriptionField, DisplayOrderField, FieldLabel, SectionTitle, ThemeStatusField, ThemeTypeField, isDisplayOrder } from './theme-fields';
 import { themeRoutes } from './theme-ui';
@@ -28,6 +28,7 @@ export function CreateThemeForm() {
     const [description, setDescription] = useState('');
     const [order, setOrder] = useState('1');
     const [status, setStatus] = useState<1 | 0>(1);
+    const [type, setType] = useState<ThemeScreenType>('single');
     const [error, setError] = useState('');
     const [pending, setPending] = useState(false);
     const json = useThemeJson();
@@ -47,7 +48,9 @@ export function CreateThemeForm() {
         },
     });
     const busy = create.isPending || create.isSuccess;
-    const missing = [!name.trim() && 'a theme name', !categoryId && 'an event category', !isDisplayOrder(order) && 'a display order', !json.ready && 'a good theme JSON'].filter(Boolean);
+    const screens = (json.check?.design?.screens ?? []) as { day?: number }[];
+    const wrongType = json.ready && screens.some((s) => s.day) !== (type === 'multi');
+    const missing = [!name.trim() && 'a theme name', !categoryId && 'an event category', !isDisplayOrder(order) && 'a display order', !json.ready && 'a good theme JSON', wrongType && (type === 'multi' ? 'a JSON with a screen for each day' : 'the Multi Day type for this JSON')].filter(Boolean);
     const toList = () => router.push(themeRoutes.list);
 
     const submit = (e: React.FormEvent) => {
@@ -59,7 +62,7 @@ export function CreateThemeForm() {
             name: name.trim(),
             event_category_id: Number(categoryId),
             description: description.trim() || null,
-            screen_type: 'single',
+            screen_type: type,
             sort_order: Number(order),
             is_active: status,
             schema: json.text,
@@ -118,7 +121,12 @@ export function CreateThemeForm() {
                             ) : null}
                         </div>
                         <DescriptionField value={description} optional disabled={busy} onChange={setDescription} />
-                        <ThemeTypeField value="single" locked multiNote="Coming later" />
+                        <ThemeTypeField
+                            value={type}
+                            locked={busy}
+                            note={wrongType ? (type === 'multi' ? 'This JSON has one screen for all days. Choose Single Day, or upload a JSON with 7 day screens.' : 'This JSON has a screen for each day. Choose Multi Day.') : undefined}
+                            onChange={(v) => { setType(v); setError(''); }}
+                        />
                     </div>
                     <SectionTitle icon={Settings}>Theme Display & Settings</SectionTitle>
                     <div className="grid grid-cols-1 gap-4 px-1 sm:grid-cols-2">

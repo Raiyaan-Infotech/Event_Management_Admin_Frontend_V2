@@ -105,3 +105,8 @@
 @container (max-width:860px){.ei-app-studio .canvas-toolbar{gap:4px;padding:10px 8px}.ei-app-studio .canvas-toolbar .icon-btn{width:31px}.ei-app-studio .canvas-toolbar .toolbar-divider{margin:0 3px}.ei-app-studio .action-buttons .btn{padding:0 8px;gap:4px;font-size:12.5px}.ei-app-studio .action-buttons{gap:5px}.ei-app-studio .action-buttons .btn svg{width:14px}}
 @container (max-width:745px){.ei-app-studio .action-buttons .btn svg{display:none}}
 @container (max-width:640px){.ei-app-studio .canvas-head{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}.ei-app-studio .model-select{grid-row:2;grid-column:1/-1;justify-self:center}.ei-app-studio .canvas-toolbar>.toolbar-divider{display:none}}
+
+/* Theme assets: how the chosen fonts and icons look. */
+.ei-app-studio .font-sample{margin-top:-6px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ei-app-studio .icon-sample{display:flex;gap:9px;height:24px;margin-top:-6px;overflow:hidden}
+.ei-app-studio .own-colours{font-size:12px;line-height:1.45;color:#5f6478}

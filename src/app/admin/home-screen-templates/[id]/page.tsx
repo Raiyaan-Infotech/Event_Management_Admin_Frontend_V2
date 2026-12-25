@@ -14,10 +14,33 @@ import {
     formatDateTime, formatSize, isActiveTheme, isDefaultTheme, isMultiTheme, editThemeHref, themeRoutes, useImageSize, isStudioTheme, needsPublish, NEEDS_PUBLISH_NOTE, themeCategory,
 } from '../_components/theme-ui';
 import { BackToThemes, ThemePage } from '../_components/theme-page';
+import { ThemeAssets, draftLook, publishedLook } from '../../app-studio/_components/theme-assets';
+import { useAppStudioCatalog, useAppStudioDesign } from '@/hooks/use-app-studio';
 import type { HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
 
 export default function ThemeDetailsPage() {
     return <ThemePage>{(t) => <Details theme={t} />}</ThemePage>;
+}
+
+/** What guests see now; before the first publish, the draft. */
+function Assets({ theme, designId }: { theme: HomeScreenTemplate; designId: number }) {
+    const router = useRouter();
+    const { data: design } = useAppStudioDesign(designId);
+    const { data: catalog } = useAppStudioCatalog();
+    const live = design?.published ? publishedLook(design.published) : null;
+    const look = live ?? (design?.draft && catalog ? draftLook(design.draft, catalog) : null);
+    if (!design || !look) return null;
+    return (
+        <ThemeAssets
+            look={look}
+            note={live && design.has_unpublished_changes ? 'As published. App Studio has newer changes that guests do not see yet.' : undefined}
+            action={(
+                <Button type="button" variant="outline" className="w-full" onClick={() => router.push(`${themeRoutes.edit(theme.id, 'details', 'studio')}&new=1`)}>
+                    Change in App Studio
+                </Button>
+            )}
+        />
+    );
 }
 
 function Details({ theme: t }: { theme: HomeScreenTemplate }) {
@@ -117,6 +140,7 @@ function Details({ theme: t }: { theme: HomeScreenTemplate }) {
                         </Button>
                     </Card>
 
+                    {isStudioTheme(t) && t.app_studio_theme_id ? <Assets theme={t} designId={t.app_studio_theme_id} /> : null}
                     {isStudioTheme(t) ? (
                         <Card className="p-4">
                             <p className="rounded-lg bg-primary/5 px-3 py-2 text-base font-bold">App Studio Design</p>

@@ -32,7 +32,7 @@ interface StudioProps {
     active: boolean;
     onDirty: (dirty: boolean) => void;
     saveRef?: React.RefObject<(() => Promise<boolean>) | null>;
-    showLook: boolean;
+    showLook: boolean | number;
     /** How many events use the design now, for the Update popup. */
     onUsage: () => Promise<{ events: number }>;
     onValidate: (schema: unknown) => Promise<StudioCheck>;
@@ -60,8 +60,8 @@ export default function Builder({ design, draft, catalog, back, onDirty, saveRef
     saveRef?: React.RefObject<(() => Promise<boolean>) | null>;
     /** false while its tab is hidden: no keyboard shortcuts, and the admin menu is as it was. */
     active?: boolean;
-    /** Opens with the Theme panel, where the colour palette is. */
-    showLook?: boolean;
+    /** Opens with the Theme panel, where the theme's fonts, icons and colours are; a new number opens it again. */
+    showLook?: boolean | number;
     height: string;
     /** The Home Screen Theme this is the design of: its name and category are the design's. */
     theme?: { name: string; event_category_id: number | null; eventCategory?: { name: string } | null };

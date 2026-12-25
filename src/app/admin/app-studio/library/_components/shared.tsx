@@ -29,6 +29,8 @@ interface PanelProps<K extends LibraryKind> {
     renderForm: (row: LibraryRows[K] | null, close: () => void) => ReactNode;
     /** Splits the list under headings. */
     groupOf?: (row: LibraryRows[K]) => string;
+    /** Part of a page that has its own title. */
+    asSection?: boolean;
 }
 
 const usedText = (names: string[]) =>
@@ -36,7 +38,7 @@ const usedText = (names: string[]) =>
 
 /** List + add / edit / on-off / delete, the same for the four sections. */
 export function LibraryPanel<K extends LibraryKind>({
-    kind, title, description, noun, emptyText, nameOf, canDelete, renderRow, renderForm, groupOf,
+    kind, title, description, noun, emptyText, nameOf, canDelete, renderRow, renderForm, groupOf, asSection,
 }: PanelProps<K>) {
     const { data: rows, isLoading, isError, error, refetch } = useLibrary(kind);
     const switchRow = useSwitchLibraryRow(kind);
@@ -52,9 +54,19 @@ export function LibraryPanel<K extends LibraryKind>({
         groups.set(name, [...(groups.get(name) ?? []), row]);
     }
 
+    const GroupTitle = asSection ? 'h3' : 'h2';
+
     return (
         <>
-            <PageHeader title={title} description={description} action={addButton} />
+            {asSection ? (
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
+                    <div className="min-w-0 max-w-2xl space-y-0.5">
+                        <h2 className="text-lg font-semibold">{title}</h2>
+                        <p className="text-sm text-muted-foreground">{description}</p>
+                    </div>
+                    {addButton}
+                </div>
+            ) : <PageHeader title={title} description={description} action={addButton} />}
             {isLoading ? (
                 <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
             ) : isError ? (
@@ -71,7 +83,7 @@ export function LibraryPanel<K extends LibraryKind>({
             ) : (
                 [...groups].map(([group, list]) => (
                     <section key={group} className="mb-5">
-                        {group ? <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{group}</h2> : null}
+                        {group ? <GroupTitle className="mb-2 text-sm font-semibold text-muted-foreground">{group}</GroupTitle> : null}
                         <Card className="divide-y divide-border">
                             {list.map((row) => (
                                 <div key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">

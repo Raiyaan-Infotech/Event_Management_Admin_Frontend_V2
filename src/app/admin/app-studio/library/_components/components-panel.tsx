@@ -237,8 +237,9 @@ export default function ComponentsPanel() {
     return (
         <LibraryPanel
             kind="components"
+            asSection
             title="Components"
-            description="The pieces the builder offers and the settings each one has. Switch one off to hide it from the builder."
+            description="Shared by all themes: the pieces the builder offers and the settings each one has. Switch one off to hide it from the builder."
             noun="component"
             emptyText="No components yet."
             nameOf={(c) => c.label}

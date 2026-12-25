@@ -17,6 +17,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useEventCategories } from '@/hooks/use-menu-management';
 import { useCreateStudioTheme, type ThemeScreenType } from '@/hooks/use-home-screen-templates';
+import { useAppStudioCatalog } from '@/hooks/use-app-studio';
+import { ThemeAssets, draftLook } from '../../app-studio/_components/theme-assets';
 import { ThemeJsonField, useThemeJson } from './theme-json';
 import { DescriptionField, DisplayOrderField, FieldLabel, SectionTitle, ThemeStatusField, ThemeTypeField, isDisplayOrder } from './theme-fields';
 import { themeRoutes } from './theme-ui';
@@ -32,6 +34,10 @@ export function CreateThemeForm() {
     const [error, setError] = useState('');
     const [pending, setPending] = useState(false);
     const json = useThemeJson();
+    const { data: catalog } = useAppStudioCatalog();
+    // Before there is a JSON: what a theme gets when its JSON names nothing else.
+    const chosen = json.ready ? json.check?.design : null;
+    const starts = chosen ?? (catalog?.library ? { theme: catalog.library } : null);
     // Set at once, unlike state: the second click of a double click must not send again.
     const sent = useRef(false);
     const { data: categories, isLoading, isError } = useEventCategories({ limit: 200, is_active: 1 });
@@ -134,7 +140,15 @@ export function CreateThemeForm() {
                         <ThemeStatusField value={status} disabled={busy} onChange={setStatus} />
                     </div>
                 </Card>
-                <Card className="h-fit min-w-0 p-4"><ThemeJsonField json={json} disabled={busy} required /></Card>
+                <div className="min-w-0 space-y-4">
+                    <Card className="min-w-0 p-4"><ThemeJsonField json={json} disabled={busy} required /></Card>
+                    {catalog && starts ? (
+                        <ThemeAssets
+                            look={draftLook(starts, catalog)}
+                            note={chosen ? 'This theme will use these. Change them in App Studio after Next.' : 'A new theme starts with these from the project library, unless its JSON names others.'}
+                        />
+                    ) : null}
+                </div>
             </div>
 
             {error ? <p role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p> : null}

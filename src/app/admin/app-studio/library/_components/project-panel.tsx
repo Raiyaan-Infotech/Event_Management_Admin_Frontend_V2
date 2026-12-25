@@ -12,25 +12,20 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { apiMessage, type StudioColors } from '@/hooks/use-app-studio';
-import { fontFaceCss, fontFamilyOf, iconFamilyOf, useIconGlyphs } from '@/hooks/use-app-studio-library';
+import { apiMessage } from '@/hooks/use-app-studio';
+import { fontFaceCss, fontFamilyOf, iconFamilyOf, useIconGlyphs, useLibrary } from '@/hooks/use-app-studio-library';
 import {
     useCheckLibraryZip, useImportLibraryZip, useProjectLibrary, type ComponentMatch, type LibraryCheck, type PartStatus, type ProjectLibrary,
 } from '@/hooks/use-app-studio-project-library';
+import { PaletteStrip as Strip } from '../../_components/palette-strip';
+import ComponentsPanel from './components-panel';
 
 const MAX_BYTES = 4 * 1024 * 1024;
-const ROLES = ['primary', 'on_primary', 'secondary', 'background', 'surface', 'text', 'muted', 'border', 'success', 'error'];
 const WEIGHTS: Record<string, string> = { 400: 'Regular', 500: 'Medium', 700: 'Bold' };
 const LABELS: Record<PartStatus, string> = { new: 'New', changed: 'Changed', same: 'No change' };
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const weightNames = (list: string[]) => list.map((w) => WEIGHTS[w] ?? w).join(', ');
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-
-const Strip = ({ colors, label }: { colors: StudioColors; label: string }) => (
-    <div role="img" aria-label={label} className="flex h-5 overflow-hidden rounded border border-border">
-        {ROLES.filter((r) => colors[r]).map((r) => <span key={r} className="flex-1" style={{ background: colors[r] }} />)}
-    </div>
-);
 
 const Status = ({ value }: { value: PartStatus }) => (
     <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs', value === 'new' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : value === 'changed' ? 'bg-amber-400/15 text-amber-800 dark:text-amber-400' : 'bg-muted text-muted-foreground')}>
@@ -267,15 +262,19 @@ function Current({ library }: { library: ProjectLibrary }) {
                 </ul>
             </div>
             <div className={sections}>
-                <h2 className="text-sm font-semibold">Components</h2>
+                <h2 className="text-sm font-semibold">Components in this ZIP</h2>
                 <Components list={library.components} />
             </div>
         </Card>
     );
 }
 
-export default function ProjectPanel() {
+const showAt = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'start' });
+
+export default function ProjectPanel({ atComponents }: { atComponents?: boolean }) {
     const { data: library, isLoading, isError, error, refetch } = useProjectLibrary();
+    // Asked for together with the library, not after it.
+    const { isLoading: listing } = useLibrary('components');
     const [uploading, setUploading] = useState(false);
     const button = (
         <Button onClick={() => setUploading(true)}><Upload className="mr-1.5 h-4 w-4" /> {library ? 'Upload new version' : 'Upload library ZIP'}</Button>
@@ -284,7 +283,7 @@ export default function ProjectPanel() {
         <>
             <PageHeader
                 title="Project library"
-                description="One ZIP with the fonts, icons, colours and components of the whole project. Every new theme starts with it."
+                description="Shared by all themes: one ZIP with the fonts, icons and colours every new theme starts with, and the components themes are built from."
                 action={library ? button : undefined}
             />
             {isLoading ? <Skeleton className="h-72 rounded-xl" /> : isError ? (
@@ -303,6 +302,12 @@ export default function ProjectPanel() {
                     <p className="max-w-md text-sm text-muted-foreground">Upload the project&apos;s library ZIP once. You see what is in it before anything is saved, and you can upload a newer version later.</p>
                     {button}
                 </Card>
+            )}
+            {/* ?tab=components scrolls here once the part above and the list have their height. */}
+            {isLoading ? null : (
+                <section ref={atComponents && !listing ? showAt : undefined} id="components" aria-label="Components" className="mt-8 scroll-mt-20 border-t border-border pt-4">
+                    <ComponentsPanel />
+                </section>
             )}
             {uploading ? <UploadDialog hasLibrary={!!library} onClose={() => setUploading(false)} /> : null}
         </>

@@ -17,6 +17,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiMessage, useAppStudioCatalog, useAppStudioDesign, useReplaceDesign, type AppStudioDesign } from '@/hooks/use-app-studio';
 import { useAddThemeDesign, useSyncDesignName, type HomeScreenTemplate } from '@/hooks/use-home-screen-templates';
 import { useLeaveGuard } from '@/components/common/use-leave-guard';
+import { ThemeAssets, draftLook } from '../../../app-studio/_components/theme-assets';
 import { AddDesign } from '../../_components/add-design';
 import { HomeScreenTemplateForm } from '../../_components/home-screen-template-form';
 import { ReplaceDesign } from '../../_components/replace-design';
@@ -77,6 +78,10 @@ function EditTheme({ theme }: { theme: HomeScreenTemplate }) {
         window.history.pushState(null, '', `${pathname}?${query}`);
     }, [pathname]);
 
+    // Counted: each press opens the Theme panel, also of a builder that is already there.
+    const [look, setLook] = useState(params.get('new') === '1' ? 1 : 0);
+    const openAssets = () => { setLook((n) => n + 1); openTab('studio'); };
+
     const hasBuilder = !!saved.design?.draft;
     const { leave, popup } = useLeaveGuard({
         dirty: content || unsaved.studio,
@@ -116,13 +121,13 @@ function EditTheme({ theme }: { theme: HomeScreenTemplate }) {
                     onDirty={mark.form}
                     back={back}
                     designCard={isStudioTheme(theme) ? (
-                        <DesignCard key={replaced} theme={theme} saved={saved} studioDirty={unsaved.studio} onDirty={mark.json} onReplaced={() => setReplaced((n) => n + 1)} />
+                        <DesignCard key={replaced} theme={theme} saved={saved} studioDirty={unsaved.studio} onDirty={mark.json} onReplaced={() => setReplaced((n) => n + 1)} onAssets={openAssets} />
                     ) : null}
                 />
             </div>
             <div role="tabpanel" id="panel-studio" aria-labelledby="tab-studio" hidden={tab !== 'studio'}>
                 {opened ? (
-                    <StudioPanel key={replaced} theme={theme} saved={saved} active={tab === 'studio'} showLook={params.get('new') === '1'} onDirty={mark.studio} saveRef={saveStudio} back={back} />
+                    <StudioPanel key={replaced} theme={theme} saved={saved} active={tab === 'studio'} showLook={look} onDirty={mark.studio} saveRef={saveStudio} back={back} />
                 ) : null}
             </div>
             {popup}
@@ -163,17 +168,32 @@ function useSaveFirstDesign(theme: HomeScreenTemplate, design: AppStudioDesign |
 }
 
 /** Content, right side, for a theme made from a JSON. */
-function DesignCard({ theme, saved, studioDirty, onDirty, onReplaced }: {
+function DesignCard({ theme, saved, studioDirty, onDirty, onReplaced, onAssets }: {
     theme: HomeScreenTemplate;
     saved: ThemeDesign;
     studioDirty: boolean;
     onDirty: (dirty: boolean) => void;
     onReplaced: () => void;
+    onAssets: () => void;
 }) {
+    const { data: catalog } = useAppStudioCatalog();
     const { design, none, error, retry } = saved;
     const saveFirst = useSaveFirstDesign(theme, design);
     if (error) return <Failed error={error} retry={retry} />;
-    if (design?.draft) return <ReplaceDesign design={design} draft={design.draft} name={theme.name} studioDirty={studioDirty} onDirty={onDirty} onReplaced={onReplaced} />;
+    if (design?.draft) {
+        return (
+            <div className="space-y-4">
+                {catalog ? (
+                    <ThemeAssets
+                        look={draftLook(design.draft, catalog)}
+                        note={studioDirty ? 'As last saved. App Studio has changes that are not saved yet.' : undefined}
+                        action={<Button type="button" variant="outline" className="w-full" onClick={onAssets}>Change in App Studio</Button>}
+                    />
+                ) : null}
+                <ReplaceDesign design={design} draft={design.draft} name={theme.name} studioDirty={studioDirty} onDirty={onDirty} onReplaced={onReplaced} />
+            </div>
+        );
+    }
     if (none || design) return <AddDesign onDirty={onDirty} onSave={saveFirst} />;
     return <Card className="p-6 text-center text-sm text-muted-foreground" role="status">Loading the design…</Card>;
 }
@@ -182,7 +202,7 @@ function StudioPanel({ theme, saved, active, showLook, onDirty, saveRef, back }:
     theme: HomeScreenTemplate;
     saved: ThemeDesign;
     active: boolean;
-    showLook: boolean;
+    showLook: number;
     onDirty: (dirty: boolean) => void;
     saveRef: React.RefObject<(() => Promise<boolean>) | null>;
     back: { label: string; go: () => void };

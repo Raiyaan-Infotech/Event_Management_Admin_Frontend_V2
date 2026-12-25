@@ -8,7 +8,7 @@ export const queryClient = new QueryClient({
       retry: 1,
       refetchOnWindowFocus: false,
       refetchOnReconnect: false, // Prevent refetch on reconnect
-      refetchOnMount: false, // Only fetch if data is stale
+      refetchOnMount: true, // Only when the data is stale or a save made it old
     },
     mutations: {
       retry: 0,

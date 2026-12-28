@@ -10,7 +10,7 @@ const WORDS = {
         none: "No contact messages yet", noneHint: "Messages sent from the contact form on your website appear here.",
         thing: "Contact", source: "Website Contact Form", about: "Message", deleteTitle: "Delete Contact Message?",
         archiveText: "This contact will be removed from the active inbox. Message history will be retained and can be restored from Archived.",
-        deleteText: "This will permanently delete the contact submission, subject to retention requirements. This action cannot be undone.",
+        deleteText: "This removes the message from Contact Messages. You can't restore it from here.",
         received: (name: string): [string, string] => ["Message received", `Contact form message received from ${name}.`],
     },
     lead: {
@@ -21,7 +21,7 @@ const WORDS = {
         none: "No leads yet", noneHint: "Enquiries sent from the enquiry form in the mobile app appear here.",
         thing: "Lead", source: "Mobile App Enquiry Form", about: "Event Details", deleteTitle: "Delete Lead?",
         archiveText: "This lead will be removed from the active list. Its history will be retained and can be restored from Archived.",
-        deleteText: "This will permanently delete the lead, subject to retention requirements. This action cannot be undone.",
+        deleteText: "This removes the lead from Lead Management. You can't restore it from here.",
         received: (name: string): [string, string] => ["Enquiry received", `Enquiry form received from ${name}.`],
     },
 } satisfies Record<Inbox["kind"], unknown>;

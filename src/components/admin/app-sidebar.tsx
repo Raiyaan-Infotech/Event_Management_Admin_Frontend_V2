@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useNavigationLoader } from "@/components/common/navigation-loader-provider";
@@ -79,6 +80,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { cn } from "@/lib/utils";
 import { useSettingsByGroup } from "@/hooks/use-settings";
 import { useTranslation } from "@/hooks/use-translation";
 import { useAuth } from "@/hooks/use-auth";
@@ -131,13 +133,6 @@ const menuItems: MenuItem[] = [
     href: "/admin/clients",
     icon: UserRound,
     permission: "website_clients.view",
-  },
-  {
-    labelKey: "nav.events",
-    icon: Calendar,
-    children: [
-      { labelKey: "nav.menus", href: "/admin/menus", icon: Menu, permission: "menus.view" },
-    ],
   },
   {
     labelKey: "nav.menu_management",
@@ -229,7 +224,6 @@ const menuItems: MenuItem[] = [
     // blockers stop addresses with "ad-" or "/ads" in them.
     labelKey: "Ad Management",
     href: "/admin/app-banners",
-    activeUnder: "/admin/app-banners",
     icon: GalleryHorizontal,
     permission: "app_banners.view",
   },
@@ -237,7 +231,6 @@ const menuItems: MenuItem[] = [
     // Event enquiries sent from the mobile app (2026-12-28).
     labelKey: "Lead Management",
     href: "/admin/leads",
-    activeUnder: "/admin/leads",
     icon: UserPlus,
     permission: "leads.view",
   },
@@ -503,6 +496,55 @@ const menuItems: MenuItem[] = [
   },
 ];
 
+/**
+ * The open page's entry: the theme's solid primary colour with a bar on its left edge.
+ * The bar uses the sidebar's own text colour, so the entry stands out on any sidebar
+ * colour set in Appearance, also when that colour is close to the primary one. Hover is a
+ * lighter wash of the hover colour from Appearance, so it is not mistaken for the open page.
+ */
+const ACTIVE_ITEM =
+  "hover:bg-sidebar-accent/60 data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground data-[active=true]:shadow-[inset_3px_0_0_hsl(var(--sidebar-foreground))] data-[active=true]:hover:bg-sidebar-primary data-[active=true]:hover:text-sidebar-primary-foreground data-[active=true]:[&>svg]:text-sidebar-primary-foreground";
+/** A group that holds the open page. */
+const ACTIVE_GROUP = "hover:bg-sidebar-accent/60 data-[has-active=true]:bg-sidebar-foreground/10 data-[has-active=true]:font-semibold";
+
+/** Every link that is shown, also those inside groups. */
+const visibleLeaves = (items: MenuItem[], visible: (children?: MenuItem[]) => MenuItem[]): MenuItem[] =>
+  items.flatMap((item) => (item.children ? visibleLeaves(visible(item.children), visible) : item.href ? [item] : []));
+
+/** How well an entry fits the open page; 0 = not at all. The longest address wins, then the one that names the query. */
+const matchScore = (item: MenuItem, pathname: string, query: URLSearchParams | null): number => {
+  const under = (path: string) => (pathname === path || pathname.startsWith(`${path}/`) ? path.length * 10 : 0);
+  const [path, wanted] = item.href!.split("?");
+  if (path === "/admin") return pathname === path ? 1 : 0;
+  const other = item.activeUnder ? under(item.activeUnder) : 0;
+  const pairs = [...new URLSearchParams(wanted)];
+  return pairs.every(([key, value]) => query?.get(key) === value) ? Math.max(under(path) && under(path) + pairs.length, other) : other;
+};
+
+const findActiveItem = (items: MenuItem[], pathname: string, query: URLSearchParams | null, clicked: MenuItem | null): MenuItem | null => {
+  let best: MenuItem | null = null;
+  let bestScore = 0;
+  for (const item of items) {
+    const score = matchScore(item, pathname, query);
+    if (score > bestScore || (score > 0 && score === bestScore && item === clicked)) {
+      best = item;
+      bestScore = score;
+    }
+  }
+  return best;
+};
+
+/** A menu group. It opens when one of its pages opens, and stays as the user leaves it otherwise. */
+function NavGroup({ active, ...props }: Omit<React.ComponentProps<typeof Collapsible>, "open" | "onOpenChange"> & { active: boolean }) {
+  const [open, setOpen] = useState(active);
+  const [wasActive, setWasActive] = useState(active);
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (active) setOpen(true);
+  }
+  return <Collapsible open={open} onOpenChange={setOpen} {...props} />;
+}
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { startLoading } = useNavigationLoader();
@@ -518,31 +560,6 @@ export function AppSidebar() {
     settings?.find((s) => s.key === "logo_height")?.value || "40";
 
   const searchParams = useSearchParams();
-
-  const isActive = (href?: string) => {
-    if (!href) return false;
-    const [targetPath, targetQuery] = href.split("?");
-    if (targetPath === "/admin") return pathname === href;
-    if (pathname !== targetPath) return false;
-
-    if (targetQuery) {
-      const currentQuery = searchParams?.toString() || "";
-      return currentQuery.includes(targetQuery);
-    }
-    if (pathname.includes("/login-demo/")) {
-      return !searchParams || !searchParams.has("variant");
-    }
-    return true;
-  };
-  const isItemActive = (item: MenuItem): boolean =>
-    isActive(item.href) ||
-    (!!item.activeUnder && (pathname === item.activeUnder || pathname.startsWith(`${item.activeUnder}/`)));
-  const isChildActive = (children?: MenuItem[]): boolean =>
-    !!children?.some(
-      (child) =>
-        isItemActive(child) ||
-        isChildActive(child.children),
-    );
 
   // Use shared permission check hook
   const { hasPermission, isDeveloper, hasMinLevel } = usePermissionCheck();
@@ -598,12 +615,21 @@ export function AppSidebar() {
     return true;
   });
 
+  // The one highlighted entry. Several entries can share an address, so the one
+  // that was clicked wins over the first one in the menu.
+  const [clicked, setClicked] = useState<MenuItem | null>(null);
+  const active = findActiveItem(visibleLeaves(visibleMenuItems, getVisibleChildren), pathname, searchParams, clicked);
+  const isChildActive = (children: MenuItem[]): boolean =>
+    children.some((child) => child === active || isChildActive(getVisibleChildren(child.children)));
+
   // Show the page loader only for a plain left-click that navigates this tab.
   // Ctrl/Cmd/Shift/Alt-click and middle-click open a new tab or window; this
   // tab never navigates, so a loader here would stay stuck until refresh.
-  const handleNavClick = (e: React.MouseEvent, href?: string) => {
+  const handleNavClick = (e: React.MouseEvent, item: MenuItem) => {
     if (e.defaultPrevented || e.button !== 0) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    setClicked(item);
+    const { href } = item;
     if (href && !pathname.startsWith(href.split("?")[0])) startLoading();
   };
 
@@ -623,14 +649,14 @@ export function AppSidebar() {
       if (grandChildren.length > 0) {
         const level = Math.min(depth - 1, subGroupClass.length - 1);
         return (
-          <Collapsible
+          <NavGroup
             key={child.labelKey}
-            defaultOpen={isChildActive(grandChildren)}
+            active={isChildActive(grandChildren)}
             className={subGroupClass[level]}
           >
             <SidebarMenuSubItem>
               <CollapsibleTrigger asChild>
-                <SidebarMenuSubButton asChild className="cursor-pointer">
+                <SidebarMenuSubButton asChild data-has-active={isChildActive(grandChildren)} className={cn("cursor-pointer", ACTIVE_GROUP)}>
                   <button type="button" className="w-full">
                     <child.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{t(child.labelKey)}</span>
@@ -647,16 +673,17 @@ export function AppSidebar() {
                 </SidebarMenuSub>
               </CollapsibleContent>
             </SidebarMenuSubItem>
-          </Collapsible>
+          </NavGroup>
         );
       }
       if (!child.href) return null;
       return (
         <SidebarMenuSubItem key={child.labelKey}>
-          <SidebarMenuSubButton asChild isActive={isItemActive(child)}>
+          <SidebarMenuSubButton asChild isActive={child === active} className={ACTIVE_ITEM}>
             <Link
               href={child.href}
-              onClick={(e) => handleNavClick(e, child.href)}
+              aria-current={child === active ? "page" : undefined}
+              onClick={(e) => handleNavClick(e, child)}
               className="flex items-center gap-2"
             >
               <child.icon className={depth > 1 ? "h-3.5 w-3.5 shrink-0" : "h-4 w-4 shrink-0"} aria-hidden="true" />
@@ -716,14 +743,14 @@ export function AppSidebar() {
 
                   if (visibleChildren.length > 0) {
                     return (
-                      <Collapsible
+                      <NavGroup
                         key={item.labelKey}
-                        defaultOpen={isChildActive(visibleChildren)}
+                        active={isChildActive(visibleChildren)}
                         className="group/collapsible"
                       >
                         <SidebarMenuItem>
                           <CollapsibleTrigger asChild>
-                            <SidebarMenuButton title={t(item.labelKey)}>
+                            <SidebarMenuButton title={t(item.labelKey)} data-has-active={isChildActive(visibleChildren)} className={ACTIVE_GROUP}>
                               {/* shrink-0 + truncate: a long group label like
                                   "Subscription Management" otherwise wraps to two
                                   lines and pushes the chevron out of alignment. */}
@@ -738,16 +765,17 @@ export function AppSidebar() {
                             </SidebarMenuSub>
                           </CollapsibleContent>
                         </SidebarMenuItem>
-                      </Collapsible>
+                      </NavGroup>
                     );
                   }
 
                   return (
                     <SidebarMenuItem key={item.labelKey}>
-                      <SidebarMenuButton asChild isActive={isActive(item.href)}>
+                      <SidebarMenuButton asChild isActive={item === active} className={ACTIVE_ITEM}>
                         <Link
                           href={item.href || "#"}
-                          onClick={(e) => handleNavClick(e, item.href)}
+                          aria-current={item === active ? "page" : undefined}
+                          onClick={(e) => handleNavClick(e, item)}
                           className="flex items-center gap-2"
                         >
                           <item.icon className="h-4 w-4 shrink-0" />

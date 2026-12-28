@@ -3,19 +3,19 @@
 /**
  * Create / edit one ad. A text ad has the settings of the website builder's Hero Section
  * (words, background, two buttons, overlay, colours, button layout, content alignment);
- * an image ad is one finished picture.
+ * an image ad is one finished picture. The whole form fits a laptop screen without scrolling
+ * (1366 x 768, text ad with two buttons): keep it that way when a field is added.
  */
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ImageIcon, Loader2, Save, Trash2, Type, Upload } from 'lucide-react';
+import { ArrowLeft, ImageIcon, Loader2, Save, Trash2, Type, Upload, type LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
 import { useLeaveGuard } from '@/components/common/use-leave-guard';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -36,7 +36,12 @@ const PICTURES = ['image/jpeg', 'image/png', 'image/webp'];
 /** The pages a button can open; the same names as App Studio's "Open an app page". */
 const APP_PAGES = [['home', 'Home'], ['my_events', 'My Events'], ['notifications', 'Notifications'], ['scan_qr', 'Scan QR'], ['profile', 'Profile'], ['settings', 'Settings']] as const;
 const LAYOUTS = [['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['space-between', 'Space between'], ['stack', 'Stacked']] as const;
+const TYPES = [['text', 'Text', Type], ['image', 'Image', ImageIcon]] as const;
 const ALIGNMENTS = [['left', 'Left'], ['center', 'Center'], ['right', 'Right']] as const;
+
+/** The label look of BuilderCountedInput, for the fields that are not one. */
+const LABEL = 'block text-xs font-semibold text-muted-foreground';
+const SWATCH = 'cursor-pointer rounded border-0 bg-transparent';
 
 const newButton = (style: BannerButton['style'], enabled: boolean): BannerButton => ({ enabled, label: '', style, link_type: 'page', link: 'my_events' });
 
@@ -89,7 +94,7 @@ export function BannerForm({ ad }: { ad?: AppBanner }) {
     const submit = () => {
         const wrong = problemOf(form);
         setProblem(wrong);
-        if (wrong) { toast.error(wrong); return; }
+        if (wrong) return;
         const { opens_enquiry, ...fields } = form;
         save.mutate({
             ...fields,
@@ -106,138 +111,106 @@ export function BannerForm({ ad }: { ad?: AppBanner }) {
         <>
             <PageHeader
                 title={ad ? 'Edit Ad' : 'Create Ad'}
-                description="Shown on the Home page of the mobile app."
+                className="gap-3 pb-3 pt-0"
                 action={
-                    <>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                        {problem ? <p role="alert" className="w-full rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs font-medium text-destructive sm:w-auto">{problem}</p> : null}
                         <Button type="button" variant="outline" onClick={() => leave(LIST)}><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>
                         <Button type="button" onClick={submit} disabled={save.isPending}>
                             {save.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                             {ad ? 'Save Changes' : 'Create Ad'}
                         </Button>
-                    </>
+                    </div>
                 }
             />
-            {problem ? <p role="alert" className="mb-4 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-2.5 text-sm text-destructive">{problem}</p> : null}
 
-            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
-                <div className="order-2 space-y-4 xl:order-1">
-                    <Section title="Ad Type">
-                        <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Ad type">
-                            {([['text', Type, 'Text', 'Title, description, buttons and a background image'], ['image', ImageIcon, 'Image', 'One ready image with its content already inside']] as const).map(([value, Icon, label, hint]) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={form.type === value}
-                                    onClick={() => set({ type: value })}
-                                    className={cn('flex items-start gap-3 rounded-lg border p-3 text-left', form.type === value ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/50')}
-                                >
-                                    <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
-                                    <span><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
-                                </button>
-                            ))}
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 xl:grid-cols-[minmax(0,1fr)_370px] xl:grid-rows-[auto_1fr]">
+                <Card className="order-2 divide-y divide-border xl:order-none xl:row-span-2">
+                    <div className="flex flex-wrap items-end gap-x-4 gap-y-3 p-3">
+                        <Choice label="Ad type" options={TYPES} value={form.type} onChange={(type) => set({ type })} className="w-full sm:w-56" />
+                        <div className="w-32 space-y-1">
+                            <label htmlFor="sort_order" className={LABEL}>Sort order</label>
+                            <Input id="sort_order" inputMode="numeric" value={form.sort_order} onChange={(e) => set({ sort_order: e.target.value.trim() })} placeholder="Empty = last" title="The lowest number is shown first." maxLength={4} className="h-9 text-xs" />
                         </div>
-                    </Section>
-
-                    <Section title={isText ? 'Content' : 'Ad Image'}>
-                        {isText ? (
-                            <>
-                                <BuilderCountedInput label="Title" required value={form.title} onChange={(title) => set({ title })} maxLength={70} />
-                                <BuilderCountedTextarea label="Description" value={form.description} onChange={(description) => set({ description })} maxLength={300} />
-                                <p className="text-xs text-muted-foreground">The app shows the first two lines of each; the preview shows where they end.</p>
-                            </>
-                        ) : null}
-                        <PictureField label={isText ? 'Background Image (optional)' : 'Image'} url={form.image_url} onChange={(image_url) => set({ image_url })} />
+                        <div className="space-y-1">
+                            <label htmlFor="is_active" className={LABEL}>Show in the app</label>
+                            <div className="flex h-9 items-center"><Switch id="is_active" checked={form.is_active} onCheckedChange={(is_active) => set({ is_active })} /></div>
+                        </div>
                         {isText ? null : (
-                            <div className="sm:max-w-xs">
+                            <div className="w-full sm:w-48">
                                 <Pick label="When tapped" value={form.opens_enquiry ? 'enquiry' : 'nothing'} onChange={(v) => set({ opens_enquiry: v === 'enquiry' })} options={[['nothing', 'Nothing opens'], ['enquiry', 'Open enquiry form']]} />
                             </div>
                         )}
-                    </Section>
+                    </div>
+
+                    <div className={cn('grid gap-3 p-3', isText && 'md:grid-cols-[minmax(0,1fr)_250px]')}>
+                        {isText ? (
+                            <div className="space-y-2">
+                                <BuilderCountedInput label="Title" required value={form.title} onChange={(title) => set({ title })} maxLength={70} />
+                                <BuilderCountedTextarea label="Description (the app shows two lines)" value={form.description} onChange={(description) => set({ description })} maxLength={300} rows={2} textareaClassName="min-h-[68px]" />
+                            </div>
+                        ) : null}
+                        <PictureField label={isText ? 'Background image (optional)' : 'Image'} url={form.image_url} onChange={(image_url) => set({ image_url })} />
+                    </div>
 
                     {isText ? (
                         <>
-                            <ButtonFields title="Primary Button" button={form.button_1_json} onChange={(button_1_json) => set({ button_1_json })} />
-                            <ButtonFields title="Secondary Button" button={form.button_2_json} onChange={(button_2_json) => set({ button_2_json })} />
-                            <Section title="Position">
-                                <Choice label="Content alignment" options={ALIGNMENTS} value={form.content_alignment} onChange={(content_alignment) => set({ content_alignment, ...(form.button_layout === form.content_alignment ? { button_layout: content_alignment } : null) })} />
-                                <Choice label="Button layout" options={LAYOUTS} value={form.button_layout} onChange={(button_layout) => set({ button_layout })} />
-                            </Section>
-                            <Section title="Colours">
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <ColourField label="Title and buttons" value={form.title_color} onChange={(title_color) => set({ title_color })} />
-                                    <ColourField label="Description" value={form.description_color} onChange={(description_color) => set({ description_color })} />
-                                </div>
-                                {form.image_url ? (
-                                    <>
-                                        <div className="flex items-center justify-between gap-3">
-                                            <Label htmlFor="overlay">Overlay on the background image</Label>
-                                            <Switch id="overlay" checked={form.overlay_enabled as boolean} onCheckedChange={(overlay_enabled) => set({ overlay_enabled })} />
-                                        </div>
-                                        {form.overlay_enabled ? (
-                                            <div className="grid gap-4 sm:grid-cols-2">
-                                                <ColourField label="Overlay colour" value={form.overlay_color} onChange={(overlay_color) => set({ overlay_color })} />
-                                                <div className="space-y-3">
-                                                    <Label>Overlay opacity: {form.overlay_opacity}%</Label>
-                                                    <Slider aria-label="Overlay opacity" value={[form.overlay_opacity]} onValueChange={([overlay_opacity]) => set({ overlay_opacity })} min={0} max={100} step={1} />
-                                                </div>
-                                            </div>
-                                        ) : null}
-                                    </>
-                                ) : null}
-                            </Section>
+                            <ButtonFields title="Primary button" button={form.button_1_json} onChange={(button_1_json) => set({ button_1_json })} />
+                            <ButtonFields title="Secondary button" button={form.button_2_json} onChange={(button_2_json) => set({ button_2_json })} />
                         </>
                     ) : null}
-                </div>
+                </Card>
 
-                <div className="order-1 space-y-4 xl:sticky xl:top-4 xl:order-2">
-                    <Section title="Preview in the App">
-                        <div className="overflow-x-auto [zoom:0.85] sm:[zoom:1]"><BannerPreview banner={form} className="mx-auto" /></div>
-                    </Section>
-                    <Section title="Order and Status">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="sort_order">Sort order</Label>
-                            <Input id="sort_order" inputMode="numeric" value={form.sort_order} onChange={(e) => set({ sort_order: e.target.value.trim() })} placeholder="Empty = last" maxLength={4} />
-                            <p className="text-xs text-muted-foreground">The lowest number is shown first.</p>
-                        </div>
-                        <div className="flex items-center justify-between gap-3">
-                            <Label htmlFor="is_active">Show in the app</Label>
-                            <Switch id="is_active" checked={form.is_active} onCheckedChange={(is_active) => set({ is_active })} />
-                        </div>
-                    </Section>
-                </div>
+                <Card className="order-1 p-3 xl:order-none">
+                    <p className={cn(LABEL, 'mb-1.5')}>Preview on the app&apos;s Home page</p>
+                    <div className="overflow-x-auto [zoom:0.85] sm:[zoom:1]"><BannerPreview banner={form} className="mx-auto" /></div>
+                </Card>
+                {isText ? (
+                    <Card className="order-3 grid grid-cols-2 gap-3 p-3 xl:order-none">
+                        <Choice label="Content position" options={ALIGNMENTS} value={form.content_alignment} onChange={(content_alignment) => set({ content_alignment, ...(form.button_layout === form.content_alignment ? { button_layout: content_alignment } : null) })} />
+                        <Pick label="Button position" value={form.button_layout} onChange={(button_layout) => set({ button_layout: button_layout as Form['button_layout'] })} options={LAYOUTS} />
+                        <ColourField label="Title, button colour" value={form.title_color} onChange={(title_color) => set({ title_color })} />
+                        <ColourField label="Description colour" value={form.description_color} onChange={(description_color) => set({ description_color })} />
+                        {form.image_url ? (
+                            <>
+                                <div className="space-y-1">
+                                    <label htmlFor="overlay" className={LABEL}>Image overlay</label>
+                                    <div className="flex h-9 items-center gap-2">
+                                        <Switch id="overlay" checked={form.overlay_enabled as boolean} onCheckedChange={(overlay_enabled) => set({ overlay_enabled })} />
+                                        {form.overlay_enabled ? <input type="color" aria-label="Overlay colour" title="Overlay colour" value={form.overlay_color} onChange={(e) => set({ overlay_color: e.target.value.toUpperCase() })} className={cn(SWATCH, 'h-9 w-12')} /> : null}
+                                    </div>
+                                </div>
+                                {form.overlay_enabled ? (
+                                    <div className="space-y-1">
+                                        <span className={LABEL}>Overlay opacity: {form.overlay_opacity}%</span>
+                                        <div className="flex h-9 items-center"><Slider aria-label="Overlay opacity" value={[form.overlay_opacity]} onValueChange={([overlay_opacity]) => set({ overlay_opacity })} min={0} max={100} step={1} /></div>
+                                    </div>
+                                ) : null}
+                            </>
+                        ) : null}
+                    </Card>
+                ) : null}
             </div>
             {popup}
         </>
     );
 }
 
-function Section({ title, action, children }: { title: string; action?: React.ReactNode; children?: React.ReactNode }) {
+function Choice<T extends string>({ label, options, value, onChange, className }: { label: string; options: readonly (readonly [T, string, LucideIcon?])[]; value: T; onChange: (v: T) => void; className?: string }) {
     return (
-        <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b px-4 py-3">
-                <CardTitle className="text-sm font-semibold">{title}</CardTitle>
-                {action}
-            </CardHeader>
-            {children ? <CardContent className="space-y-4 p-4">{children}</CardContent> : null}
-        </Card>
-    );
-}
-
-function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void }) {
-    return (
-        <div className="space-y-1.5">
-            <Label>{label}</Label>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
-                {options.map(([v, text]) => (
+        <div className={cn('space-y-1', className)}>
+            <span className={LABEL}>{label}</span>
+            <div className="flex h-9 overflow-hidden rounded-md border border-input" role="radiogroup" aria-label={label}>
+                {options.map(([v, text, Icon]) => (
                     <button
                         key={v}
                         type="button"
                         role="radio"
                         aria-checked={value === v}
                         onClick={() => onChange(v)}
-                        className={cn('h-9 rounded-md border px-3 text-sm', value === v ? 'border-primary bg-primary/5 font-semibold ring-1 ring-primary' : 'border-border text-muted-foreground hover:bg-muted/50')}
+                        className={cn('flex min-w-0 flex-1 items-center justify-center gap-1.5 border-l border-input px-1.5 text-xs font-semibold first:border-l-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', value === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted/50')}
                     >
+                        {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden /> : null}
                         {text}
                     </button>
                 ))}
@@ -248,45 +221,50 @@ function Choice<T extends string>({ label, options, value, onChange }: { label: 
 
 function ColourField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
     return (
-        <label className="block space-y-1.5">
-            <span className="block text-[13px] font-semibold">{label}</span>
-            <span className="flex items-center gap-2 rounded-md border border-input p-1">
-                <input type="color" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent" />
+        <label className="block space-y-1">
+            <span className={LABEL}>{label}</span>
+            <span className="flex h-9 items-center gap-2 rounded-md border border-input px-1">
+                <input type="color" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} className={cn(SWATCH, 'h-7 w-9')} />
                 <span className="font-mono text-xs">{value}</span>
             </span>
         </label>
     );
 }
 
+/** One button on one row: on/off, text, style, what it opens. */
 function ButtonFields({ title, button, onChange }: { title: string; button: BannerButton; onChange: (b: BannerButton) => void }) {
     const set = (change: Partial<BannerButton>) => onChange({ ...button, ...change });
     return (
-        <Section title={title} action={<Switch checked={button.enabled} onCheckedChange={(enabled) => set({ enabled })} aria-label={`Show the ${title.toLowerCase()}`} />}>
+        <div className="grid grid-cols-2 gap-x-2 gap-y-3 p-3 md:grid-cols-[112px_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)]">
+            <div className="col-span-2 space-y-1 md:col-span-1">
+                <span className={cn(LABEL, 'whitespace-nowrap')}>{title}</span>
+                <div className="flex h-9 items-center"><Switch checked={button.enabled} onCheckedChange={(enabled) => set({ enabled })} aria-label={`Show the ${title.toLowerCase()}`} /></div>
+            </div>
             {button.enabled ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <BuilderCountedInput label="Button Text" required value={button.label} onChange={(label) => set({ label })} maxLength={30} />
-                    <Pick label="Style" value={button.style} onChange={(style) => set({ style: style as BannerButton['style'] })} options={[['Primary', 'Primary (filled)'], ['Outline', 'Outline'], ['Ghost', 'Ghost (text only)']]} />
+                <>
+                    <BuilderCountedInput label="Button text" required value={button.label} onChange={(label) => set({ label })} maxLength={30} />
+                    <Pick label="Style" value={button.style} onChange={(style) => set({ style: style as BannerButton['style'] })} options={[['Primary', 'Filled'], ['Outline', 'Outline'], ['Ghost', 'Text only']]} />
                     <Pick
                         label="Opens"
                         value={button.link_type}
                         onChange={(type) => set({ link_type: type as BannerButton['link_type'], link: type === 'page' ? 'my_events' : '' })}
-                        options={[['enquiry', 'Open enquiry form'], ['page', 'A page of the app'], ['url', 'A web link']]}
+                        options={[['enquiry', 'Enquiry form'], ['page', 'App page'], ['url', 'Web link']]}
                     />
                     {button.link_type === 'page'
-                        ? <Pick label="App Page" value={button.link} onChange={(link) => set({ link })} options={APP_PAGES} />
+                        ? <Pick label="App page" value={button.link} onChange={(link) => set({ link })} options={APP_PAGES} />
                         : button.link_type === 'enquiry'
-                            ? <p className="self-center text-xs text-muted-foreground">The person sends event category, date and location. It arrives in Lead Management.</p>
-                            : <BuilderCountedInput label="Web Link" required placeholder="https://" value={button.link} onChange={(link) => set({ link })} maxLength={500} showCount={false} />}
-                </div>
+                            ? <p className="self-end pb-0.5 text-xs leading-4 text-muted-foreground">Arrives in Lead Management</p>
+                            : <BuilderCountedInput label="Web link" required placeholder="https://" value={button.link} onChange={(link) => set({ link })} maxLength={500} showCount={false} />}
+                </>
             ) : null}
-        </Section>
+        </div>
     );
 }
 
 function Pick({ label, value, options, onChange }: { label: string; value: string; options: readonly (readonly [string, string])[]; onChange: (v: string) => void }) {
     return (
         <div className="space-y-1">
-            <span className="block text-xs font-semibold text-muted-foreground">{label}</span>
+            <span className={LABEL}>{label}</span>
             <Select value={value} onValueChange={onChange}>
                 <SelectTrigger aria-label={label} className="h-9 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>{options.map(([v, text]) => <SelectItem key={v} value={v}>{text}</SelectItem>)}</SelectContent>
@@ -321,24 +299,24 @@ function PictureField({ label, url, onChange }: { label: string; url: string | n
     };
 
     return (
-        <div className="space-y-1.5">
-            <Label>{label}</Label>
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-border p-3">
+        <div className="space-y-1">
+            <span className={LABEL}>{label}</span>
+            <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border p-2">
                 {url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={url} alt="" className="h-16 w-32 rounded-md border border-border object-cover" />
+                    <img src={url} alt="" className="h-[70px] w-[120px] rounded-md border border-border object-cover" />
                 ) : null}
-                <div className="flex flex-wrap gap-2">
+                <div className={cn('flex gap-1.5', url && 'flex-col')}>
                     <Button asChild variant="outline" size="sm">
                         <label className="cursor-pointer focus-within:ring-2 focus-within:ring-ring">
-                            <Upload className="mr-2 h-4 w-4" />
+                            <Upload className="mr-1.5 h-4 w-4" />
                             {url ? 'Replace' : 'Upload image'}
                             <input type="file" accept={PICTURES.join(',')} className="sr-only" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
                         </label>
                     </Button>
-                    {url ? <Button type="button" variant="outline" size="sm" className="text-destructive" onClick={() => onChange(null)}><Trash2 className="mr-2 h-4 w-4" />Remove</Button> : null}
+                    {url ? <Button type="button" variant="outline" size="sm" className="text-destructive" onClick={() => onChange(null)}><Trash2 className="mr-1.5 h-4 w-4" />Remove</Button> : null}
                 </div>
-                <p className="w-full text-xs text-muted-foreground">JPG, PNG or WebP. Best size {OUTPUT.width} × {OUTPUT.height} px (twice as wide as high); other shapes are cropped to it.</p>
+                <p className="w-full text-xs leading-4 text-muted-foreground">JPG, PNG or WebP, best {OUTPUT.width} × {OUTPUT.height} px. Other shapes are cropped.</p>
             </div>
             {picked ? (
                 <MediaCropDialog open imageUrl={picked.src} fileName={picked.name} mimeType={picked.mime} output={OUTPUT} isSaving={busy} onClose={() => { if (!busy) setPicked(null); }} onCropped={(file) => void upload(file)} />

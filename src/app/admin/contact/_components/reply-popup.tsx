@@ -11,6 +11,7 @@ import { EmailEditor } from "./email-editor";
 import { Tick } from "./message-modals";
 import { useContactPage } from "./page-context";
 import { FormError, LoadError, LoadingLines, Popup } from "./ui";
+import { useWords } from "./words";
 
 const MAX_FILES = 5;
 const MAX_TOTAL = 7 * 1024 * 1024;
@@ -35,6 +36,7 @@ export function ReplyPopup({ contact }: { contact: ContactRow }) {
 }
 
 function ReplyForm({ contact, options }: { contact: ContactRow; options: ReplyOptions }) {
+    const words = useWords();
     const { close } = useContactPage();
     const write = useContactWrite();
     const first = options.templates.find((t) => t.is_default);
@@ -77,7 +79,7 @@ function ReplyForm({ contact, options }: { contact: ContactRow; options: ReplyOp
         <>
             <Popup
                 title="Reply via Email" onClose={leave} className={full ? "h-[96dvh] max-h-[96dvh] w-full max-w-[1200px]" : "max-w-[720px]"}
-                subtitle={<>Contact ID: <b className="text-foreground">#{contact.code}</b><span className="mx-2 text-border">|</span>Name: <b className="text-foreground">{contact.name}</b></>}
+                subtitle={<>{words.thing} ID: <b className="text-foreground">#{contact.code}</b><span className="mx-2 text-border">|</span>Name: <b className="text-foreground">{contact.name}</b></>}
                 footer={<>
                     <p className="mr-auto text-xs text-muted-foreground">A copy will be recorded in communication history.</p>
                     <Button variant="outline" onClick={leave} disabled={write.isPending}>Cancel</Button>

@@ -8,10 +8,11 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePermissionCheck } from "@/hooks/use-permission";
-import { contactError, useContactExport, useContactOptions, useContactStats } from "@/hooks/use-contacts";
+import { contactError, useContactExport, useContactOptions, useContactStats, useInbox } from "@/hooks/use-contacts";
 import { ContactPage, ContactPageContext, Modal } from "./page-context";
 import { LoadError, LoadingLines, Segments, useRememberFocus } from "./ui";
 import { MessageList } from "./message-list";
+import { useWords } from "./words";
 
 const FollowUpView = dynamic(() => import("./follow-up-view").then((m) => m.FollowUpView), { loading: () => <LoadingLines rows={6} /> });
 const ModalHost = dynamic(() => import("./modal-host").then((m) => m.ModalHost));
@@ -19,7 +20,7 @@ const ModalHost = dynamic(() => import("./modal-host").then((m) => m.ModalHost))
 export type ExportRequest = { kind: "messages" | "follow-ups"; params: Record<string, unknown> };
 
 const STATS = [
-    { key: "total", label: "Total Messages", Icon: Mail, tone: "bg-rose-500/10 text-rose-600", dot: false },
+    { key: "total", label: null, Icon: Mail, tone: "bg-rose-500/10 text-rose-600", dot: false },
     { key: "new", label: "New", Icon: Mail, tone: "bg-emerald-500/10 text-emerald-600", dot: true },
     { key: "in_progress", label: "In Progress", Icon: Timer, tone: "bg-orange-500/10 text-orange-600", dot: false },
     { key: "resolved", label: "Resolved", Icon: CheckCircle2, tone: "bg-emerald-500/10 text-emerald-600", dot: false },
@@ -27,6 +28,7 @@ const STATS = [
 ] as const;
 
 function Stats() {
+    const words = useWords();
     const { data, isError } = useContactStats();
     return (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5 xl:gap-4">
@@ -37,7 +39,7 @@ function Stats() {
                         {dot ? <span className="absolute right-2 top-2.5 h-2 w-2 rounded-full bg-emerald-600 ring-2 ring-card" /> : null}
                     </span>
                     <div className="min-w-0">
-                        <p className="text-[13px] text-muted-foreground">{label}</p>
+                        <p className="text-[13px] text-muted-foreground">{label ?? words.total}</p>
                         {data ? <p className="text-2xl font-bold leading-tight tabular-nums">{data[key]}</p> : isError ? <p className="text-2xl font-bold">—</p> : <Skeleton className="mt-1 h-6 w-12" />}
                     </div>
                 </div>
@@ -48,6 +50,8 @@ function Stats() {
 
 export default function ContactContent() {
     useRememberFocus();
+    const { permission } = useInbox();
+    const words = useWords();
     const router = useRouter();
     const pathname = usePathname();
     const search = useSearchParams();
@@ -56,8 +60,8 @@ export default function ContactContent() {
     const messageId = Number(search.get("message")) || null;
 
     const { hasPermission } = usePermissionCheck();
-    const canEdit = hasPermission("contact.edit");
-    const canDelete = hasPermission("contact.delete");
+    const canEdit = hasPermission(`${permission}.edit`);
+    const canDelete = hasPermission(`${permission}.delete`);
     const options = useContactOptions();
     const exportCsv = useContactExport();
     const [modal, setModal] = useState<Modal | null>(null);
@@ -83,13 +87,13 @@ export default function ContactContent() {
     return (
         <div className="space-y-5">
             <div>
-                <h1 className="text-2xl font-bold sm:text-3xl">Contact</h1>
-                <p className="mt-1 text-muted-foreground">Manage contact form submissions</p>
+                <h1 className="text-2xl font-bold sm:text-3xl">{words.title}</h1>
+                <p className="mt-1 text-muted-foreground">{words.subtitle}</p>
             </div>
             <Stats />
-            <section aria-label="Contact Messages" className="rounded-xl border border-border bg-card p-4 sm:p-5">
+            <section aria-label={words.section} className="rounded-xl border border-border bg-card p-4 sm:p-5">
                 <div className="mb-4 flex flex-wrap items-center gap-3">
-                    <h2 className="mr-auto text-lg font-bold">Contact Messages</h2>
+                    <h2 className="mr-auto text-lg font-bold">{words.section}</h2>
                     <Segments
                         label="View" value={view} onChange={setView}
                         options={[{ value: "list", label: <><List aria-hidden /> List View</> }, { value: "follow-ups", label: <><CalendarDays aria-hidden /> Follow-up Calendar</> }]}

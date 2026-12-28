@@ -18,7 +18,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { ExportRequest } from "./contact-content";
 import { fmtDate, fmtTime, shortDay } from "./format";
 import { useContactPage } from "./page-context";
-import { CONTACT_STATUS, Empty, LoadError, LoadingLines, PageFooter, StatusPill } from "./ui";
+import { CONTACT_STATUS, Empty, LoadError, LoadingLines, NO_EMAIL, PageFooter, sentText, StatusPill } from "./ui";
+import { useWords } from "./words";
 
 const NO_FILTERS = { search: "", status: "all", date_from: "", date_to: "" };
 type Filters = typeof NO_FILTERS;
@@ -55,7 +56,7 @@ function RowMenu({ row }: { row: ContactRow }) {
             <DropdownMenuContent className="w-52">
                 <DropdownMenuItem onClick={() => open({ kind: "details", id: row.id })}><Eye /> View Details</DropdownMenuItem>
                 {canEdit ? <>
-                    <DropdownMenuItem onClick={() => open({ kind: "reply", contact: row })}><Mail /> Reply via Email</DropdownMenuItem>
+                    <DropdownMenuItem disabled={!row.email} onClick={() => open({ kind: "reply", contact: row })}><Mail /> Reply via Email</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => open({ kind: "notes", contact: row })}><FileText /> Add Internal Note</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => open({ kind: "status", contact: row })}><RefreshCw /> Update Status</DropdownMenuItem>
                     {row.status !== "spam" ? <DropdownMenuItem onClick={() => open({ kind: "spam", contact: row })}><ShieldAlert /> Mark as Spam</DropdownMenuItem> : null}
@@ -67,8 +68,19 @@ function RowMenu({ row }: { row: ContactRow }) {
     );
 }
 
+function Sent({ row, subject, text }: { row: ContactRow; subject: string; text?: string }) {
+    const [head, body] = sentText(row);
+    return (
+        <>
+            {head ? <p className={cn("font-semibold", subject)}>{head}</p> : null}
+            <p className={cn("line-clamp-2 break-words text-muted-foreground", text)}>{body}</p>
+        </>
+    );
+}
+
 export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequest) => void }) {
     const { tz, open } = useContactPage();
+    const words = useWords();
     const [filters, setFilters] = useState<Filters>(NO_FILTERS);
     const [page, setPage] = useState(1);
     const [order, setOrder] = useState<"ASC" | "DESC">("DESC");
@@ -97,7 +109,7 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
     return (
         <>
             <div className="mb-4 flex flex-wrap gap-2.5">
-                <SearchBox value={filters.search} onChange={(v) => change({ search: v })} placeholder="Search name, email or message…" />
+                <SearchBox value={filters.search} onChange={(v) => change({ search: v })} placeholder={words.search} />
                 <div className="w-full sm:w-44">
                     <Select value={filters.status} onValueChange={(v) => change({ status: v })}>
                         <SelectTrigger aria-label="Status"><SelectValue /></SelectTrigger>
@@ -116,11 +128,11 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
             {list.isError ? <LoadError message={contactError(list.error)} onRetry={() => list.refetch()} />
                 : !list.data ? <LoadingLines rows={6} />
                     : !rows.length ? (filtered
-                        ? <Empty title="No messages match these filters" action={<Button variant="outline" size="sm" onClick={() => change(NO_FILTERS)}>Reset filters</Button>} />
+                        ? <Empty title={words.noMatch} action={<Button variant="outline" size="sm" onClick={() => change(NO_FILTERS)}>Reset filters</Button>} />
                         : hidden ? <Empty
-                            title="No open messages" hint={`${hidden === 1 ? "The only message is" : `All ${hidden} messages are`} archived or marked as spam.`}
+                            title={words.noneOpen} hint={words.hidden(hidden)}
                             action={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => change({ status: "archived" })}>Show archived</Button><Button variant="outline" size="sm" onClick={() => change({ status: "spam" })}>Show spam</Button></div>}
-                        /> : <Empty title="No contact messages yet" hint="Messages sent from the contact form on your website appear here." />)
+                        /> : <Empty title={words.none} hint={words.noneHint} />)
                         : (
                             <div aria-busy={list.isPlaceholderData} className={cn("transition-opacity", list.isPlaceholderData && "opacity-60")}>
                                 {/* Phone and small tablet: cards, so nothing scrolls sideways. */}
@@ -137,9 +149,8 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
                                                 <RowMenu row={r} />
                                             </div>
                                             <div className="mt-2 space-y-1.5 pl-[30px]">
-                                                {r.subject ? <p className="break-words font-semibold">{r.subject}</p> : null}
-                                                <p className="line-clamp-2 break-words text-muted-foreground">{r.message}</p>
-                                                <p className="flex items-center gap-2 text-muted-foreground"><Mail className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="min-w-0 break-all">{r.email}</span></p>
+                                                <Sent row={r} subject="break-words" />
+                                                <p className="flex items-center gap-2 text-muted-foreground"><Mail className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="min-w-0 break-all">{r.email ?? NO_EMAIL}</span></p>
                                                 {r.phone ? <p className="flex items-center gap-2 text-muted-foreground"><Phone className="h-3.5 w-3.5" aria-hidden />{r.phone}</p> : null}
                                                 <p className="text-xs text-muted-foreground">Received {fmtDate(r.created_at, tz)}, {fmtTime(r.created_at, tz)}</p>
                                                 {r.next_follow_up_at ? <p className="text-xs text-muted-foreground">Follow-up {fmtDate(r.next_follow_up_at, tz)}, {fmtTime(r.next_follow_up_at, tz)}</p> : null}
@@ -152,9 +163,9 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
                                         <TableHeader>
                                             <TableRow className="bg-muted/40">
                                                 <TableHead className="w-[42px]"><Checkbox checked={allTicked} onCheckedChange={(on) => tick(rows.map((r) => r.id), on)} aria-label="Select all on this page" /></TableHead>
-                                                <TableHead className="w-[140px] whitespace-normal">Contact ID / Full Name</TableHead>
+                                                <TableHead className="w-[140px] whitespace-normal">{words.thing} ID / Full Name</TableHead>
                                                 <TableHead className="w-[196px]">Email / Phone</TableHead>
-                                                <TableHead>Message</TableHead>
+                                                <TableHead>{words.column}</TableHead>
                                                 <SortHead className="w-[116px] [&_button]:font-semibold [&_button]:uppercase [&_button]:tracking-wider" field="created_at" sort_by="created_at" sort_order={order} onSort={() => { setOrder(order === "ASC" ? "DESC" : "ASC"); setPage(1); }}>Received On</SortHead>
                                                 <TableHead className="w-[138px]">Status</TableHead>
                                                 <TableHead className="w-[118px]">Follow-up</TableHead>
@@ -171,12 +182,11 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
                                                         </button>
                                                     </TableCell>
                                                     <TableCell>
-                                                        <p className="flex items-center gap-2"><Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="truncate" title={r.email}>{r.email}</span></p>
+                                                        <p className="flex items-center gap-2"><Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="truncate" title={r.email ?? undefined}>{r.email ?? NO_EMAIL}</span></p>
                                                         {r.phone ? <p className="mt-1 flex items-center gap-2 whitespace-nowrap"><Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />{r.phone}</p> : null}
                                                     </TableCell>
                                                     <TableCell>
-                                                        {r.subject ? <p className="truncate font-semibold">{r.subject}</p> : null}
-                                                        <p className="line-clamp-2 break-words text-xs text-muted-foreground">{r.message}</p>
+                                                        <Sent row={r} subject="truncate" text="text-xs" />
                                                     </TableCell>
                                                     <TableCell className="whitespace-nowrap">{fmtDate(r.created_at, tz)}<br />{fmtTime(r.created_at, tz)}</TableCell>
                                                     <TableCell><StatusPill status={r.status} /></TableCell>
@@ -188,7 +198,7 @@ export function MessageList({ onExportChange }: { onExportChange: (e: ExportRequ
                                         </TableBody>
                                     </Table>
                                 </div>
-                                {info ? <PageFooter info={info} noun="messages" onPage={setPage} /> : null}
+                                {info ? <PageFooter info={info} noun={words.plural} onPage={setPage} /> : null}
                             </div>
                         )}
         </>

@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Channel, ContactCardInfo, ContactStatus, FollowUpStatus, PageInfo, TimelineEvent } from "@/hooks/use-contacts";
-import { fmtDateTime } from "./format";
+import type { Channel, ContactCardInfo, ContactRow, ContactStatus, FollowUpStatus, PageInfo, TimelineEvent } from "@/hooks/use-contacts";
+import { fmtDateTime, shortDay } from "./format";
+import { useWords } from "./words";
 
 /* ----------------------------------------------------------------- pills -- */
 
@@ -175,6 +176,15 @@ export function Row({ label, children }: { label: string; children: ReactNode })
     );
 }
 
+/** Only a lead can have none: an app account may have just a mobile number. */
+export const NO_EMAIL = "No email address";
+export const EmailLink = ({ email, className }: { email: string | null; className?: string }) => (email
+    ? <a className={cn("break-all text-primary hover:underline", className)} href={`mailto:${email}`}>{email}</a> : <span className="text-muted-foreground">{NO_EMAIL}</span>);
+
+/** What was sent: a lead's event as [category, "Feb 14, 2027 · Chennai"], a message as [subject, text]. */
+export const sentText = (row: ContactRow): [string | null | undefined, string | undefined] => (
+    row.event_category !== undefined ? [row.event_category, `${shortDay(row.event_date!)} · ${row.event_location}`] : [row.subject, row.message]);
+
 /** The small box at the top of a popup: who it is about. */
 export function ContactCard({ contact, aside, extra }: { contact: ContactCardInfo; aside?: ReactNode; extra?: ReactNode }) {
     return (
@@ -184,7 +194,7 @@ export function ContactCard({ contact, aside, extra }: { contact: ContactCardInf
                 {aside}
             </div>
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-muted-foreground">
-                <span className="inline-flex min-w-0 items-center gap-1.5"><Mail className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="min-w-0 break-all">{contact.email}</span></span>
+                <span className="inline-flex min-w-0 items-center gap-1.5"><Mail className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="min-w-0 break-all">{contact.email ?? NO_EMAIL}</span></span>
                 {contact.phone ? <span className="inline-flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" aria-hidden />{contact.phone}</span> : null}
             </div>
             {extra}
@@ -257,7 +267,6 @@ export function PageFooter({ info, noun, onPage, words }: { info: PageInfo; noun
 
 const quoted = (s: unknown) => (s ? `“${s}”` : "");
 const EVENT: Record<string, (d: Record<string, any>, tz: string) => [string, string]> = {
-    received: (d) => ["Message received", `Contact form message received from ${d.name}.`],
     status_changed: (d) => ["Status changed", `${CONTACT_STATUS[d.from as ContactStatus]?.label ?? d.from} to ${CONTACT_STATUS[d.to as ContactStatus]?.label ?? d.to}.${d.reason ? ` ${d.reason}.` : ""} ${quoted(d.note)}`],
     note_added: (d) => ["Internal note added", quoted(d.note)],
     reply_sent: (d) => ["Email sent", `${quoted(d.subject)} to ${d.to}.`],
@@ -269,11 +278,12 @@ const EVENT: Record<string, (d: Record<string, any>, tz: string) => [string, str
 };
 
 export function Timeline({ events, tz, extra }: { events: TimelineEvent[]; tz: string; extra?: (e: TimelineEvent) => ReactNode }) {
+    const words = useWords();
     if (!events.length) return <p className="text-[13px] text-muted-foreground">No activity yet.</p>;
     return (
         <ol className="space-y-4">
             {events.map((e) => {
-                const [title, text] = EVENT[e.type]?.(e.details ?? {}, tz) ?? [e.type, ""];
+                const [title, text] = e.type === "received" ? words.received(e.details?.name) : EVENT[e.type]?.(e.details ?? {}, tz) ?? [e.type, ""];
                 return (
                     <li key={e.id} className="relative pl-6 text-[13px] before:absolute before:bottom-[-18px] before:left-[4px] before:top-4 before:w-px before:bg-border last:before:hidden">
                         <span className="absolute left-0 top-1.5 h-2.5 w-2.5 rounded-full bg-primary" aria-hidden />

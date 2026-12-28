@@ -15,7 +15,8 @@ import {
 import { clockOf, dayOf, fmtDate, fmtDateTime, fmtTime, reminderText, zoneName } from "./format";
 import { NotesDrawer, Round, Tick } from "./message-modals";
 import { useContactPage } from "./page-context";
-import { Box, BoxTitle, CHANNEL_LABEL, ChannelText, Combobox, ContactCard, Drawer, Empty, Field, FollowUpPill, FormError, LoadError, LoadingLines, Popup, Row, Segments, Timeline } from "./ui";
+import { Box, BoxTitle, CHANNEL_LABEL, ChannelText, Combobox, ContactCard, EmailLink, Drawer, Empty, Field, FollowUpPill, FormError, LoadError, LoadingLines, Popup, Row, Segments, Timeline } from "./ui";
+import { useWords } from "./words";
 
 const MAX = 2000;
 
@@ -102,6 +103,8 @@ const firstTime = (day: string | undefined, tz: string) => {
 };
 
 export function SchedulePopup({ contact: given, day }: { contact?: ContactCardInfo; day?: string }) {
+    const words = useWords();
+    const thing = words.thing.toLowerCase();
     const { tz, close } = useContactPage();
     const write = useContactWrite();
     const [contact, setContact] = useState<ContactCardInfo | null>(given ?? null);
@@ -123,11 +126,11 @@ export function SchedulePopup({ contact: given, day }: { contact?: ContactCardIn
             <div className="space-y-4">
                 <ReminderOnly />
                 <div className="grid items-start gap-4 sm:grid-cols-2">
-                    <Field label="Select Contact" required htmlFor="fu-contact">
-                        <Combobox id="fu-contact" value={contact ? String(contact.id) : ""} label={contact ? name(contact) : ""} placeholder="Search a contact" loading={found.isFetching}
+                    <Field label={`Select ${words.thing}`} required htmlFor="fu-contact">
+                        <Combobox id="fu-contact" value={contact ? String(contact.id) : ""} label={contact ? name(contact) : ""} placeholder={`Search a ${thing}`} loading={found.isFetching}
                             options={contacts.map((c) => ({ value: String(c.id), label: name(c) }))} onSearch={setTyped} onChange={(o) => setContact(contacts.find((c) => String(c.id) === o.value) ?? null)} />
                     </Field>
-                    {contact ? <ContactCard contact={contact} /> : <Box className="text-[13px] text-muted-foreground">Choose the contact this follow-up is for.</Box>}
+                    {contact ? <ContactCard contact={contact} /> : <Box className="text-[13px] text-muted-foreground">Choose the {thing} this follow-up is for.</Box>}
                 </div>
                 <Field label="Follow-up Title" required htmlFor="fu-title"><Input id="fu-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter follow-up title" /></Field>
                 <ChannelField value={channel} onChange={setChannel} />
@@ -211,6 +214,7 @@ export function CompletePopup({ f }: { f: FollowUp }) {
 }
 
 export function CancelPopup({ f }: { f: FollowUp }) {
+    const words = useWords();
     const { close, options } = useContactPage();
     const write = useContactWrite();
     const [reason, setReason] = useState(options.cancel_reasons[0]);
@@ -220,7 +224,7 @@ export function CancelPopup({ f }: { f: FollowUp }) {
             footer={<><Button variant="outline" onClick={close}>Keep Follow-up</Button><Button variant="destructive" isLoading={write.isPending} onClick={() => write.mutate(contactWrites.cancel(f.id, { reason, note }), { onSuccess: close })}>Cancel Follow-up</Button></>}>
             <div className="space-y-4">
                 <FollowUpCard f={f} when />
-                <p className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[13px] text-amber-800 dark:text-amber-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> This follow-up will be cancelled and its reminder will be stopped. Contact and activity history will be retained.</p>
+                <p className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[13px] text-amber-800 dark:text-amber-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> This follow-up will be cancelled and its reminder will be stopped. {words.thing} and activity history will be retained.</p>
                 <Picked autoFocus label="Cancellation Reason" value={reason} onChange={setReason} options={options.cancel_reasons} />
                 <Field label="Note (Optional)" htmlFor="fu-note"><Textarea id="fu-note" rows={3} maxLength={MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note (e.g., customer feedback, context, etc.)" /></Field>
             </div>
@@ -232,6 +236,7 @@ export function CancelPopup({ f }: { f: FollowUp }) {
 /* --------------------------------------------------------------- drawers -- */
 
 export function FollowUpDrawer({ id }: { id: number }) {
+    const words = useWords();
     const { tz, open, close, canEdit } = useContactPage();
     const { data: f, isError, error, refetch } = useFollowUp(id);
     const live = f && canEdit && (f.status === "scheduled" || f.status === "overdue");
@@ -244,10 +249,10 @@ export function FollowUpDrawer({ id }: { id: number }) {
             {isError ? <LoadError message={contactError(error)} onRetry={() => refetch()} /> : !f ? <LoadingLines rows={5} /> : (
                 <div className="space-y-4">
                     <Box>
-                        <BoxTitle>Contact Information</BoxTitle>
-                        <Row label="Contact ID"><button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => open({ kind: "details", id: f.contact.id })}>#{f.contact.code}</button></Row>
+                        <BoxTitle>{words.thing} Information</BoxTitle>
+                        <Row label={`${words.thing} ID`}><button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => open({ kind: "details", id: f.contact.id })}>#{f.contact.code}</button></Row>
                         <Row label="Full Name">{f.contact.name}</Row>
-                        <Row label="Email Address"><a className="break-all text-primary hover:underline" href={`mailto:${f.contact.email}`}>{f.contact.email}</a></Row>
+                        <Row label="Email Address"><EmailLink email={f.contact.email} /></Row>
                         <Row label="Phone Number">{f.contact.phone ? <a className="text-primary hover:underline" href={`tel:${f.contact.phone.replace(/[^\d+]/g, "")}`}>{f.contact.phone}</a> : "—"}</Row>
                     </Box>
                     <Box>

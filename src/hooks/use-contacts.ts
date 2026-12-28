@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { toast } from '@/lib/toast';
@@ -10,6 +10,9 @@ import { toast } from '@/lib/toast';
  * Backend: `/contact-messages` and `/contact-follow-ups` (contactMessage.service.js,
  * contactFollowUp.service.js, contactReply.service.js). Times come in UTC; the page shows them
  * in the portal's time zone (`options.timezone`).
+ *
+ * Lead Management (2026-12-28) is the same inbox on other addresses: its page puts LEAD_INBOX in
+ * InboxContext and everything here, and every component of the Contact page, works on leads.
  */
 
 /* ------------------------------------------------------------------ types -- */
@@ -22,10 +25,16 @@ export interface ContactRow {
     id: number;
     code: string;
     name: string;
-    email: string;
+    /** Null only for a lead whose app account has no email address. */
+    email: string | null;
     phone: string | null;
-    subject: string | null;
-    message: string;
+    /** Contact Messages only. */
+    subject?: string | null;
+    message?: string;
+    /** Leads only; the date is a day, "2027-02-14". */
+    event_category?: string;
+    event_date?: string;
+    event_location?: string;
     status: ContactStatus;
     created_at: string;
     next_follow_up_at: string | null;
@@ -105,9 +114,18 @@ export type FollowUpPayload = WhenPayload & { title: string; channel: Channel; n
 
 /* -------------------------------------------------------------------- api -- */
 
-const KEY = ['contact-messages'];
-const MESSAGES = '/contact-messages';
-const FOLLOW_UPS = '/contact-follow-ups';
+export interface Inbox { kind: 'contact' | 'lead'; key: readonly string[]; messages: string; followUps: string; permission: string; files: { messages: string; 'follow-ups': string } }
+export const CONTACT_INBOX: Inbox = {
+    kind: 'contact', key: ['contact-messages'], messages: '/contact-messages', followUps: '/contact-follow-ups', permission: 'contact',
+    files: { messages: 'contact-messages.csv', 'follow-ups': 'contact-follow-ups.csv' },
+};
+export const LEAD_INBOX: Inbox = {
+    kind: 'lead', key: ['leads'], messages: '/leads', followUps: '/lead-follow-ups', permission: 'leads',
+    files: { messages: 'leads.csv', 'follow-ups': 'lead-follow-ups.csv' },
+};
+export const InboxContext = createContext<Inbox>(CONTACT_INBOX);
+export const useInbox = () => useContext(InboxContext);
+
 type Params = Record<string, unknown>;
 
 const get = async <T,>(url: string, params?: Params): Promise<T> => (await apiClient.get(url, { params })).data.data;
@@ -122,93 +140,129 @@ const FRESH = { staleTime: 30 * 1000, refetchOnMount: true as const };
 export const contactError = (error: any, fallback = 'Something went wrong. Please try again.'): string =>
     error?.response?.data?.message || (error?.request ? 'Could not reach the server. Please try again.' : fallback);
 
-export const useContactOptions = () => useQuery({ queryKey: [...KEY, 'options'], queryFn: () => get<ContactOptions>(`${MESSAGES}/options`), ...FRESH });
-export const useContactStats = () => useQuery({ queryKey: [...KEY, 'stats'], queryFn: () => get<ContactStats>(`${MESSAGES}/stats`), ...FRESH });
-export const useContactList = (params: Params, enabled = true) => useQuery({
-    queryKey: [...KEY, 'list', params], queryFn: () => getPage<ContactRow[]>(MESSAGES, params), placeholderData: keepPreviousData, enabled, ...FRESH,
-});
+export const useContactOptions = () => {
+    const inbox = useInbox();
+    return useQuery({ queryKey: [...inbox.key, 'options'], queryFn: () => get<ContactOptions>(`${inbox.messages}/options`), ...FRESH });
+};
+export const useContactStats = () => {
+    const inbox = useInbox();
+    return useQuery({ queryKey: [...inbox.key, 'stats'], queryFn: () => get<ContactStats>(`${inbox.messages}/stats`), ...FRESH });
+};
+export const useContactList = (params: Params, enabled = true) => {
+    const inbox = useInbox();
+    return useQuery({
+        queryKey: [...inbox.key, 'list', params], queryFn: () => getPage<ContactRow[]>(inbox.messages, params), placeholderData: keepPreviousData, enabled, ...FRESH,
+    });
+};
 /** Loading a message marks it as opened on the server, so the bell is asked again at once. */
 export const useContact = (id: number) => {
+    const inbox = useInbox();
     const queryClient = useQueryClient();
-    const query = useQuery({ queryKey: [...KEY, 'details', id], queryFn: () => get<ContactDetails>(`${MESSAGES}/${id}`), ...FRESH });
+    const query = useQuery({ queryKey: [...inbox.key, 'details', id], queryFn: () => get<ContactDetails>(`${inbox.messages}/${id}`), ...FRESH });
     const { isSuccess } = query;
-    useEffect(() => { if (isSuccess) queryClient.invalidateQueries({ queryKey: [...KEY, 'reminders'] }); }, [isSuccess, queryClient]);
+    useEffect(() => { if (isSuccess) queryClient.invalidateQueries({ queryKey: [...inbox.key, 'reminders'] }); }, [isSuccess, queryClient, inbox]);
     return query;
 };
-export const useReplyOptions = (id: number) => useQuery({ queryKey: [...KEY, 'reply', id], queryFn: () => get<ReplyOptions>(`${MESSAGES}/${id}/reply`), ...FRESH });
-export const useFollowUpHistory = (contactId: number) => useQuery({
-    queryKey: [...KEY, 'follow-ups-of', contactId], queryFn: () => get<FollowUpHistory>(`${MESSAGES}/${contactId}/follow-ups`), ...FRESH,
-});
+export const useReplyOptions = (id: number) => {
+    const inbox = useInbox();
+    return useQuery({ queryKey: [...inbox.key, 'reply', id], queryFn: () => get<ReplyOptions>(`${inbox.messages}/${id}/reply`), ...FRESH });
+};
+export const useFollowUpHistory = (contactId: number) => {
+    const inbox = useInbox();
+    return useQuery({
+        queryKey: [...inbox.key, 'follow-ups-of', contactId], queryFn: () => get<FollowUpHistory>(`${inbox.messages}/${contactId}/follow-ups`), ...FRESH,
+    });
+};
 
 /** Internal notes of a message, or of one follow-up. */
 export type NotesOf = { kind: 'contact' | 'follow-up'; id: number };
-const notesUrl = ({ kind, id }: NotesOf) => `${kind === 'contact' ? MESSAGES : FOLLOW_UPS}/${id}/notes`;
-export const useNotes = (of: NotesOf) => useQuery({ queryKey: [...KEY, 'notes', of.kind, of.id], queryFn: () => get<InternalNote[]>(notesUrl(of)), ...FRESH });
+const notesUrl = (inbox: Inbox, { kind, id }: NotesOf) => `${kind === 'contact' ? inbox.messages : inbox.followUps}/${id}/notes`;
+export const useNotes = (of: NotesOf) => {
+    const inbox = useInbox();
+    return useQuery({ queryKey: [...inbox.key, 'notes', of.kind, of.id], queryFn: () => get<InternalNote[]>(notesUrl(inbox, of)), ...FRESH });
+};
 
-export const useFollowUpCalendar = (params: Params, enabled: boolean) => useQuery({
-    queryKey: [...KEY, 'calendar', params], queryFn: () => get<FollowUp[]>(FOLLOW_UPS, params), placeholderData: keepPreviousData, enabled, ...FRESH,
-});
-export const useOverdueFollowUps = (params: Params) => useQuery({
-    queryKey: [...KEY, 'overdue', params],
-    queryFn: () => getPage<{ rows: (FollowUp & { overdue_by: Late })[]; summary: { count: number; oldest: Late | null } }>(`${FOLLOW_UPS}/overdue`, params),
-    placeholderData: keepPreviousData, ...FRESH,
-});
-export const useClosedFollowUps = (params: Params) => useQuery({
-    queryKey: [...KEY, 'closed', params], queryFn: () => getPage<FollowUp[]>(`${FOLLOW_UPS}/history`, params), placeholderData: keepPreviousData, ...FRESH,
-});
-export const useFollowUp = (id: number) => useQuery({ queryKey: [...KEY, 'follow-up', id], queryFn: () => get<FollowUpDetails>(`${FOLLOW_UPS}/${id}`), ...FRESH });
+export const useFollowUpCalendar = (params: Params, enabled: boolean) => {
+    const inbox = useInbox();
+    return useQuery({
+        queryKey: [...inbox.key, 'calendar', params], queryFn: () => get<FollowUp[]>(inbox.followUps, params), placeholderData: keepPreviousData, enabled, ...FRESH,
+    });
+};
+export const useOverdueFollowUps = (params: Params) => {
+    const inbox = useInbox();
+    return useQuery({
+        queryKey: [...inbox.key, 'overdue', params],
+        queryFn: () => getPage<{ rows: (FollowUp & { overdue_by: Late })[]; summary: { count: number; oldest: Late | null } }>(`${inbox.followUps}/overdue`, params),
+        placeholderData: keepPreviousData, ...FRESH,
+    });
+};
+export const useClosedFollowUps = (params: Params) => {
+    const inbox = useInbox();
+    return useQuery({
+        queryKey: [...inbox.key, 'closed', params], queryFn: () => getPage<FollowUp[]>(`${inbox.followUps}/history`, params), placeholderData: keepPreviousData, ...FRESH,
+    });
+};
+export const useFollowUp = (id: number) => {
+    const inbox = useInbox();
+    return useQuery({ queryKey: [...inbox.key, 'follow-up', id], queryFn: () => get<FollowUpDetails>(`${inbox.followUps}/${id}`), ...FRESH });
+};
 
 /** The bell: messages nobody has opened and follow-ups whose reminder time has come. Asked again every minute. */
-export const useContactAlerts = (enabled: boolean) => useQuery({
-    queryKey: [...KEY, 'reminders'], queryFn: () => get<ContactAlerts>(`${FOLLOW_UPS}/reminders`), refetchInterval: 60 * 1000, retry: false, enabled, ...FRESH,
+export const useContactAlerts = (enabled: boolean, inbox: Inbox) => useQuery({
+    queryKey: [...inbox.key, 'reminders'], queryFn: () => get<ContactAlerts>(`${inbox.followUps}/reminders`), refetchInterval: 60 * 1000, retry: false, enabled, ...FRESH,
 });
 
 /** Who is emailed about each new message ("" = nobody). Website Builder -> Contact Us. */
-export const useAlertEmail = (enabled: boolean) => useQuery({
-    queryKey: [...KEY, 'alert-email'], queryFn: () => get<{ email: string }>(`${MESSAGES}/alert-email`), enabled, ...FRESH,
-});
+export const useAlertEmail = (enabled: boolean) => {
+    const inbox = useInbox();
+    return useQuery({
+        queryKey: [...inbox.key, 'alert-email'], queryFn: () => get<{ email: string }>(`${inbox.messages}/alert-email`), enabled, ...FRESH,
+    });
+};
 
 /* ----------------------------------------------------------------- writes -- */
 
-export interface ContactWrite { method: 'post' | 'put' | 'patch' | 'delete'; url: string; body?: unknown }
+export interface ContactWrite { method: 'post' | 'put' | 'patch' | 'delete'; url: (inbox: Inbox) => string; body?: unknown }
 export const contactWrites = {
-    alertEmail: (email: string): ContactWrite => ({ method: 'put', url: `${MESSAGES}/alert-email`, body: { email } }),
-    status: (id: number, body: { status: ContactStatus; note: string; record: boolean }): ContactWrite => ({ method: 'patch', url: `${MESSAGES}/${id}/status`, body }),
-    archive: (id: number, reason: string): ContactWrite => ({ method: 'post', url: `${MESSAGES}/${id}/archive`, body: { reason } }),
-    spam: (id: number, body: { reason: string; notes: string }): ContactWrite => ({ method: 'post', url: `${MESSAGES}/${id}/spam`, body }),
-    remove: (id: number): ContactWrite => ({ method: 'delete', url: `${MESSAGES}/${id}` }),
-    reply: (id: number, body: FormData): ContactWrite => ({ method: 'post', url: `${MESSAGES}/${id}/reply`, body }),
-    note: (of: NotesOf, body: { note: string; is_pinned: boolean }): ContactWrite => ({ method: 'post', url: notesUrl(of), body }),
-    schedule: (body: FollowUpPayload & { contact_id: number }): ContactWrite => ({ method: 'post', url: FOLLOW_UPS, body }),
-    editFollowUp: (id: number, body: FollowUpPayload): ContactWrite => ({ method: 'put', url: `${FOLLOW_UPS}/${id}`, body }),
-    reschedule: (id: number, body: WhenPayload & { reason: string }): ContactWrite => ({ method: 'post', url: `${FOLLOW_UPS}/${id}/reschedule`, body }),
-    complete: (id: number, body: { outcome: string; notes: string }): ContactWrite => ({ method: 'post', url: `${FOLLOW_UPS}/${id}/complete`, body }),
-    cancel: (id: number, body: { reason: string; note: string }): ContactWrite => ({ method: 'post', url: `${FOLLOW_UPS}/${id}/cancel`, body }),
+    alertEmail: (email: string): ContactWrite => ({ method: 'put', url: (inbox) => `${inbox.messages}/alert-email`, body: { email } }),
+    status: (id: number, body: { status: ContactStatus; note: string; record: boolean }): ContactWrite => ({ method: 'patch', url: (inbox) => `${inbox.messages}/${id}/status`, body }),
+    archive: (id: number, reason: string): ContactWrite => ({ method: 'post', url: (inbox) => `${inbox.messages}/${id}/archive`, body: { reason } }),
+    spam: (id: number, body: { reason: string; notes: string }): ContactWrite => ({ method: 'post', url: (inbox) => `${inbox.messages}/${id}/spam`, body }),
+    remove: (id: number): ContactWrite => ({ method: 'delete', url: (inbox) => `${inbox.messages}/${id}` }),
+    reply: (id: number, body: FormData): ContactWrite => ({ method: 'post', url: (inbox) => `${inbox.messages}/${id}/reply`, body }),
+    note: (of: NotesOf, body: { note: string; is_pinned: boolean }): ContactWrite => ({ method: 'post', url: (inbox) => notesUrl(inbox, of), body }),
+    schedule: (body: FollowUpPayload & { contact_id: number }): ContactWrite => ({ method: 'post', url: (inbox) => inbox.followUps, body }),
+    editFollowUp: (id: number, body: FollowUpPayload): ContactWrite => ({ method: 'put', url: (inbox) => `${inbox.followUps}/${id}`, body }),
+    reschedule: (id: number, body: WhenPayload & { reason: string }): ContactWrite => ({ method: 'post', url: (inbox) => `${inbox.followUps}/${id}/reschedule`, body }),
+    complete: (id: number, body: { outcome: string; notes: string }): ContactWrite => ({ method: 'post', url: (inbox) => `${inbox.followUps}/${id}/complete`, body }),
+    cancel: (id: number, body: { reason: string; note: string }): ContactWrite => ({ method: 'post', url: (inbox) => `${inbox.followUps}/${id}/cancel`, body }),
 };
 
 /** One mutation for every write: says what happened and reloads everything the page shows. */
 export function useContactWrite() {
+    const inbox = useInbox();
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ method, url, body }: ContactWrite) =>
-            (await apiClient.request({ method, url, data: body, ...(body instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {}) })).data as { message: string },
+            (await apiClient.request({ method, url: url(inbox), data: body, ...(body instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {}) })).data as { message: string },
         onSuccess: ({ message }) => {
             toast.success(message);
-            queryClient.invalidateQueries({ queryKey: KEY });
+            queryClient.invalidateQueries({ queryKey: inbox.key });
         },
     });
 }
 
 /** Downloads the CSV of what is on the screen. */
 export function useContactExport() {
+    const inbox = useInbox();
     return useMutation({
         mutationFn: async ({ kind, params }: { kind: 'messages' | 'follow-ups'; params: Params }) => {
-            const url = `${kind === 'messages' ? MESSAGES : FOLLOW_UPS}/export`;
+            const url = `${kind === 'messages' ? inbox.messages : inbox.followUps}/export`;
             const { data } = await apiClient.get(url, { params, responseType: 'blob' });
             const href = URL.createObjectURL(data as Blob);
             const link = document.createElement('a');
             link.href = href;
-            link.download = kind === 'messages' ? 'contact-messages.csv' : 'contact-follow-ups.csv';
+            link.download = inbox.files[kind];
             link.click();
             URL.revokeObjectURL(href);
         },

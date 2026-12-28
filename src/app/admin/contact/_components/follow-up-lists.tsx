@@ -15,6 +15,7 @@ import { dayOf, fmtDateTime, lateText } from "./format";
 import { SearchBox } from "./message-list";
 import { useContactPage } from "./page-context";
 import { CalendarText, ChannelText, Empty, FollowUpPill, LoadError, LoadingLines, PageFooter } from "./ui";
+import { useWords } from "./words";
 
 type ListRow = FollowUp & { overdue_by?: Late };
 
@@ -33,6 +34,7 @@ function FollowUpTable({ rows, late, result, info, onPage, empty }: {
     rows?: ListRow[]; late?: boolean; result: { isError: boolean; error: unknown; refetch: () => void; isPlaceholderData: boolean }; info?: PageInfo; onPage: (p: number) => void; empty: ReactNode;
 }) {
     const { tz, open } = useContactPage();
+    const words = useWords();
     if (result.isError) return <LoadError message={contactError(result.error)} onRetry={result.refetch} />;
     if (!rows) return <LoadingLines rows={5} />;
     if (!rows.length) return <>{empty}</>;
@@ -56,7 +58,7 @@ function FollowUpTable({ rows, late, result, info, onPage, empty }: {
                 <Table>
                     <TableHeader>
                         <TableRow className="bg-muted/40">
-                            {["Follow-up ID", "Contact", "Follow-up Title", "Scheduled Date & Time", "Channel", late ? "Overdue By" : "Outcome / Reason", "Status"].map((h) => <TableHead key={h}>{h}</TableHead>)}
+                            {["Follow-up ID", words.thing, "Follow-up Title", "Scheduled Date & Time", "Channel", late ? "Overdue By" : "Outcome / Reason", "Status"].map((h) => <TableHead key={h}>{h}</TableHead>)}
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -101,6 +103,7 @@ const useLastPage = (info: PageInfo | undefined, page: number, setPage: (p: numb
 
 export function OverdueList({ onExportChange }: { onExportChange: (e: ExportRequest) => void }) {
     const { tz } = useContactPage();
+    const words = useWords();
     const f = useListFilters();
     const today = dayOf(new Date(), tz);
     const [day, setDay] = useState(today);
@@ -121,7 +124,7 @@ export function OverdueList({ onExportChange }: { onExportChange: (e: ExportRequ
                 </> : null}
             </div>
             <div className="mb-4 flex flex-wrap gap-2.5">
-                <SearchBox value={f.text} onChange={f.setText} placeholder="Search contact name, email or message…" />
+                <SearchBox value={f.text} onChange={f.setText} placeholder={words.followUpSearch} />
                 <ChannelSelect value={f.channel} onChange={f.setChannel} />
                 <div className="w-full sm:w-44" title="Planned on or before this day"><DatePicker value={day} maxDate={new Date()} onChange={(v) => { setDay(v || today); f.setPage(1); }} /></div>
                 <Button variant="outline" disabled={!filtered} onClick={reset}>Reset</Button>
@@ -133,6 +136,7 @@ export function OverdueList({ onExportChange }: { onExportChange: (e: ExportRequ
 }
 
 export function ClosedList({ onExportChange }: { onExportChange: (e: ExportRequest) => void }) {
+    const words = useWords();
     const f = useListFilters();
     const query = useMemo(() => ({ search: f.search || undefined, channel: f.channel }), [f.search, f.channel]);
     const result = useClosedFollowUps({ ...query, page: f.page, limit: 10 });
@@ -143,7 +147,7 @@ export function ClosedList({ onExportChange }: { onExportChange: (e: ExportReque
         <>
             <h3 className="mb-4 text-base font-bold">History</h3>
             <div className="mb-4 flex flex-wrap gap-2.5">
-                <SearchBox value={f.text} onChange={f.setText} placeholder="Search contact name, email or message…" />
+                <SearchBox value={f.text} onChange={f.setText} placeholder={words.followUpSearch} />
                 <ChannelSelect value={f.channel} onChange={f.setChannel} />
                 <Button variant="outline" disabled={!filtered} onClick={f.reset}>Reset</Button>
             </div>

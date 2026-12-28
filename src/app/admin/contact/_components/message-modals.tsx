@@ -11,9 +11,10 @@ import { Textarea } from "@/components/ui/textarea";
 import {
     ContactReply, ContactRow, ContactStatus, contactError, contactWrites, NotesOf, useContact, useContactWrite, useNotes,
 } from "@/hooks/use-contacts";
-import { fmtDate, fmtDateTime, fmtTime } from "./format";
+import { fmtDate, fmtDateTime, fmtTime, shortDay } from "./format";
 import { useContactPage } from "./page-context";
-import { Box, BoxTitle, CONTACT_STATUS, ContactCard, Drawer, Empty, Field, FormError, LoadError, LoadingLines, Popup, Row, StatusPill, Timeline } from "./ui";
+import { Box, BoxTitle, CONTACT_STATUS, ContactCard, Drawer, EmailLink, Empty, Field, FormError, LoadError, LoadingLines, Popup, Row, sentText, StatusPill, Timeline } from "./ui";
+import { useWords } from "./words";
 
 const NOTE_MAX = 2000;
 export const Tick = ({ id, checked, onChange, children }: { id: string; checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) => (
@@ -43,31 +44,38 @@ function SentEmail({ reply }: { reply: ContactReply }) {
 }
 
 export function DetailsDrawer({ id }: { id: number }) {
+    const words = useWords();
     const { tz, open, close, canEdit } = useContactPage();
     const { data: c, isError, error, refetch } = useContact(id);
     return (
         <Drawer
-            title="Contact Details" onClose={close}
-            footer={<><Button variant="outline" onClick={close}>Close</Button>{canEdit ? <Button disabled={!c} onClick={() => c && open({ kind: "reply", contact: c })}>Reply</Button> : null}</>}
+            title={`${words.thing} Details`} onClose={close}
+            footer={<><Button variant="outline" onClick={close}>Close</Button>{canEdit ? <Button disabled={!c?.email} onClick={() => c && open({ kind: "reply", contact: c })}>Reply</Button> : null}</>}
         >
             {isError ? <LoadError message={contactError(error)} onRetry={() => refetch()} /> : !c ? <LoadingLines rows={6} /> : (
                 <div className="space-y-4">
                     <Box className="grid gap-3 text-[13px] sm:grid-cols-[1fr_1.5fr_1.1fr]">
-                        <div><p className="text-xs text-muted-foreground">Contact ID</p><p className="mt-1 font-semibold">#{c.code}</p></div>
+                        <div><p className="text-xs text-muted-foreground">{words.thing} ID</p><p className="mt-1 font-semibold">#{c.code}</p></div>
                         <div><p className="text-xs text-muted-foreground">Status</p><StatusPill status={c.status} className="mt-1" /></div>
                         <div><p className="text-xs text-muted-foreground">Received On</p><p className="mt-1 font-semibold">{fmtDate(c.created_at, tz)}<br />{fmtTime(c.created_at, tz)}</p></div>
                     </Box>
                     <Box>
                         <BoxTitle>Sender Details</BoxTitle>
                         <Row label="Full Name">{c.name}</Row>
-                        <Row label="Email Address"><a className="break-all text-primary underline-offset-2 hover:underline" href={`mailto:${c.email}`}>{c.email}</a></Row>
+                        <Row label="Email Address"><EmailLink email={c.email} className="underline-offset-2" /></Row>
                         <Row label="Phone Number">{c.phone ? <a className="text-primary underline-offset-2 hover:underline" href={`tel:${c.phone.replace(/[^\d+]/g, "")}`}>{c.phone}</a> : "—"}</Row>
-                        <Row label="Source">Website Contact Form</Row>
+                        <Row label="Source">{words.source}</Row>
                     </Box>
                     <Box>
-                        <BoxTitle>Message</BoxTitle>
-                        {c.subject ? <p className="mb-1 break-words text-[13px] font-semibold">{c.subject}</p> : null}
-                        <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-foreground">{c.message}</p>
+                        <BoxTitle>{words.about}</BoxTitle>
+                        {c.event_date ? <>
+                            <Row label="Event Category">{c.event_category}</Row>
+                            <Row label="Event Date">{shortDay(c.event_date)}</Row>
+                            <Row label="Event Location">{c.event_location}</Row>
+                        </> : <>
+                            {c.subject ? <p className="mb-1 break-words text-[13px] font-semibold">{c.subject}</p> : null}
+                            <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-foreground">{c.message}</p>
+                        </>}
                     </Box>
                     <Box><Row label="Follow-up">{c.next_follow_up_at ? fmtDateTime(c.next_follow_up_at, tz) : "—"}</Row></Box>
                     <Box>
@@ -86,6 +94,8 @@ export function DetailsDrawer({ id }: { id: number }) {
 /* ---------------------------------------------------------------- status -- */
 
 export function StatusPopup({ contact }: { contact: ContactRow }) {
+    const words = useWords();
+    const [head, body] = sentText(contact);
     const { close } = useContactPage();
     const write = useContactWrite();
     const [status, setStatus] = useState<ContactStatus>(contact.status);
@@ -94,12 +104,12 @@ export function StatusPopup({ contact }: { contact: ContactRow }) {
     const save = () => write.mutate(contactWrites.status(contact.id, { status, note, record }), { onSuccess: close });
     return (
         <Popup
-            title="Update Contact Status" onClose={close}
+            title={`Update ${words.thing} Status`} onClose={close}
             footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button onClick={save} disabled={status === contact.status} isLoading={write.isPending}>Update Status</Button></>}
         >
             <div className="space-y-4">
                 <ContactCard contact={contact} />
-                <Field label="Message"><Box className="max-h-32 overflow-y-auto p-3 text-[13px]">{contact.subject ? <p className="break-words font-semibold">{contact.subject}</p> : null}<p className="whitespace-pre-wrap break-words text-muted-foreground">{contact.message}</p></Box></Field>
+                <Field label={words.about}><Box className="max-h-32 overflow-y-auto p-3 text-[13px]">{head ? <p className="break-words font-semibold">{head}</p> : null}<p className="whitespace-pre-wrap break-words text-muted-foreground">{body}</p></Box></Field>
                 <div className="flex items-center gap-3 text-[13px] font-medium">Current Status <StatusPill status={contact.status} /></div>
                 <Field label="Update Status" required>
                     <Select value={status} onValueChange={setStatus}>
@@ -161,17 +171,18 @@ export const ContactNotes = ({ contact }: { contact: ContactRow }) => <NotesDraw
 /* ------------------------------------------------- archive, spam, delete -- */
 
 export function ArchivePopup({ contact }: { contact: ContactRow }) {
+    const words = useWords();
     const { close } = useContactPage();
     const write = useContactWrite();
     const [reason, setReason] = useState("");
     return (
         <Popup
-            center className="max-w-[460px]" title="Archive Contact?" onClose={close} icon={<Round className="bg-muted text-foreground"><Archive /></Round>}
+            center className="max-w-[460px]" title={`Archive ${words.thing}?`} onClose={close} icon={<Round className="bg-muted text-foreground"><Archive /></Round>}
             subtitle={<><span className="font-semibold text-foreground">#{contact.code} {contact.name}</span></>}
-            footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button isLoading={write.isPending} onClick={() => write.mutate(contactWrites.archive(contact.id, reason), { onSuccess: close })}>Archive Contact</Button></>}
+            footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button isLoading={write.isPending} onClick={() => write.mutate(contactWrites.archive(contact.id, reason), { onSuccess: close })}>Archive {words.thing}</Button></>}
         >
-            <p className="mb-4 text-center text-[13px] text-muted-foreground">This contact will be removed from the active inbox. Message history will be retained and can be restored from Archived.</p>
-            <Field label="Archive Reason (Optional)" htmlFor="archive-reason"><Textarea id="archive-reason" data-autofocus rows={3} maxLength={NOTE_MAX} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Enter reason for archiving this contact..." /></Field>
+            <p className="mb-4 text-center text-[13px] text-muted-foreground">{words.archiveText}</p>
+            <Field label="Archive Reason (Optional)" htmlFor="archive-reason"><Textarea id="archive-reason" data-autofocus rows={3} maxLength={NOTE_MAX} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={`Enter reason for archiving this ${words.thing.toLowerCase()}...`} /></Field>
             <FormError message={write.isError ? contactError(write.error) : undefined} />
         </Popup>
     );
@@ -205,6 +216,7 @@ export function SpamPopup({ contact }: { contact: ContactRow }) {
 }
 
 export function DeletePopup({ contact }: { contact: ContactRow }) {
+    const words = useWords();
     const { close } = useContactPage();
     const write = useContactWrite();
     const [typed, setTyped] = useState("");
@@ -212,12 +224,12 @@ export function DeletePopup({ contact }: { contact: ContactRow }) {
     const remove = () => { if (sure && !write.isPending) write.mutate(contactWrites.remove(contact.id), { onSuccess: close }); };
     return (
         <Popup
-            center className="max-w-[460px]" title="Delete Contact Message?" onClose={close} icon={<Round className="bg-red-500/10 text-red-600"><Trash2 /></Round>}
-            footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button variant="destructive" disabled={!sure} isLoading={write.isPending} onClick={remove}>Delete Contact</Button></>}
+            center className="max-w-[460px]" title={words.deleteTitle} onClose={close} icon={<Round className="bg-red-500/10 text-red-600"><Trash2 /></Round>}
+            footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button variant="destructive" disabled={!sure} isLoading={write.isPending} onClick={remove}>Delete {words.thing}</Button></>}
         >
             <div className="space-y-4">
                 <ContactCard contact={contact} />
-                <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-[13px] text-destructive">This will permanently delete the contact submission, subject to retention requirements. This action cannot be undone.</p>
+                <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-[13px] text-destructive">{words.deleteText}</p>
                 <Field label="Type DELETE to confirm" htmlFor="delete-word"><Input id="delete-word" data-autofocus autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") remove(); }} placeholder="DELETE" /></Field>
             </div>
             <FormError message={write.isError ? contactError(write.error) : undefined} />

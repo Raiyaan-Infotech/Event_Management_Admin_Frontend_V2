@@ -13,7 +13,8 @@ import { FollowUpMenu } from "./follow-up-menu";
 import { addDays, addMonths, dayOf, dayText, fmtTime, hourOf, monthStart, shortDay, weekStart, zoneName } from "./format";
 import { SearchBox } from "./message-list";
 import { useContactPage } from "./page-context";
-import { ChannelText, CHANNEL_LABEL, Empty, FOLLOW_UP_STATUS, FollowUpPill, LoadError, Segments } from "./ui";
+import { ChannelText, CHANNEL_LABEL, EmailLink, Empty, FOLLOW_UP_STATUS, FollowUpPill, LoadError, Segments } from "./ui";
+import { useWords } from "./words";
 
 type Mode = "month" | "week" | "day";
 const STATUSES = Object.keys(FOLLOW_UP_STATUS) as FollowUpStatus[];
@@ -42,6 +43,7 @@ function heading(mode: Mode, day: string) {
 const Dot = ({ status }: { status: FollowUpStatus }) => <span className={cn("h-2 w-2 shrink-0 rounded-full", FOLLOW_UP_STATUS[status].dot)} aria-hidden />;
 
 export function FollowUpCalendar({ onExportChange, onOverdue }: { onExportChange: (e: ExportRequest) => void; onOverdue: () => void }) {
+    const words = useWords();
     const { tz, open, canEdit } = useContactPage();
     const today = dayOf(new Date(), tz);
     const [mode, setMode] = useState<Mode>("month");
@@ -70,7 +72,7 @@ export function FollowUpCalendar({ onExportChange, onOverdue }: { onExportChange
     return (
         <>
             <div className="mb-4 flex flex-wrap gap-2.5">
-                <SearchBox value={text} onChange={setText} placeholder="Search contact name, email or message…" />
+                <SearchBox value={text} onChange={setText} placeholder={words.followUpSearch} />
                 <div className="w-full sm:w-52">
                     <Select value={status} onValueChange={setStatus}>
                         <SelectTrigger aria-label="Follow-up status"><SelectValue /></SelectTrigger>
@@ -118,7 +120,7 @@ function DayCard({ f, contactLines, go }: { f: FollowUp; contactLines: boolean; 
                     <span className="whitespace-nowrap font-medium">{fmtTime(f.scheduled_at, tz)}</span>
                 </div>
                 {contactLines ? <>
-                    <p className="flex items-center gap-2"><Mail className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /><a className="min-w-0 break-all text-primary hover:underline" href={`mailto:${f.contact.email}`}>{f.contact.email}</a></p>
+                    <p className="flex items-center gap-2"><Mail className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /><EmailLink email={f.contact.email} className="min-w-0" /></p>
                     {f.contact.phone ? <p className="flex items-center gap-2"><Phone className="h-4 w-4 text-muted-foreground" aria-hidden />{f.contact.phone}</p> : null}
                     <div className="flex items-center gap-3"><ChannelText channel={f.channel} /><FollowUpPill status={f.status} /></div>
                     <p className="flex items-start gap-2 break-words"><FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /><span className="min-w-0 break-words">{f.title}</span></p>

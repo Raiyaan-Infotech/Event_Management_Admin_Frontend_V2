@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useLayoutEffect } from "react";
 import { Crop, RotateCcw, ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +33,8 @@ interface MediaCropDialogProps {
   onCropped: (file: File, dataUrl: string) => void;
   /** Whether the save/upload is in progress (shows loading state on save button) */
   isSaving?: boolean;
+  /** One fixed shape (width and height in px) the result is saved at; hides the shape choice. */
+  output?: { width: number; height: number };
 }
 
 const ASPECTS: { label: string; value: number | undefined }[] = [
@@ -53,6 +55,7 @@ export function MediaCropDialog({
   onClose,
   onCropped,
   isSaving = false,
+  output,
 }: MediaCropDialogProps) {
   const [crop, setCrop] = useState<PercentCrop>(DEFAULT_CROP);
   const [aspectIndex, setAspectIndex] = useState(0);
@@ -60,10 +63,13 @@ export function MediaCropDialog({
   const [natural, setNatural] = useState({ width: 0, height: 0 });
   const [working, setWorking] = useState(false);
 
-  const aspect = ASPECTS[aspectIndex].value;
+  const aspect = output ? output.width / output.height : ASPECTS[aspectIndex].value;
+  // A fixed shape starts as large as it fits: cutting less is what is wanted there.
+  const widthPct = output ? 100 : 80;
 
-  // Reset state whenever the dialog opens with a new image
-  useEffect(() => {
+  // Reset for a new image. A layout effect: a plain one can run after a fast image has already
+  // reported its size, which wiped it and left "Crop & Save" switched off.
+  useLayoutEffect(() => {
     if (open) {
       setCrop(DEFAULT_CROP);
       setAspectIndex(0);
@@ -79,7 +85,7 @@ export function MediaCropDialog({
 
   const resetCrop = () => {
     setZoom(1);
-    setCrop(natural.width ? centerAspectCrop(natural.width, natural.height, aspect, 80) : DEFAULT_CROP);
+    setCrop(natural.width ? centerAspectCrop(natural.width, natural.height, aspect, widthPct) : DEFAULT_CROP);
   };
 
   const selectAll = () => setCrop({ x: 0, y: 0, width: 100, height: 100 });
@@ -97,6 +103,7 @@ export function MediaCropDialog({
         fileName,
         mimeType,
         quality: 0.98,
+        output,
         crossOrigin: "anonymous",
       });
       if (!file) return;
@@ -111,7 +118,7 @@ export function MediaCropDialog({
     } finally {
       setWorking(false);
     }
-  }, [crop, imageUrl, fileName, mimeType, onCropped]);
+  }, [crop, imageUrl, fileName, mimeType, onCropped, output]);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -130,7 +137,7 @@ export function MediaCropDialog({
 
         {/* Toolbar: aspect presets + quick actions */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
+          {output ? <p className="text-xs text-muted-foreground">Fixed shape, saved at {output.width} × {output.height} px</p> : <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
             {ASPECTS.map((a, i) => (
               <button
                 key={a.label}
@@ -146,7 +153,7 @@ export function MediaCropDialog({
                 {a.label}
               </button>
             ))}
-          </div>
+          </div>}
           <div className="flex items-center gap-2">
             {!aspect && (
               <Button type="button" variant="outline" size="sm" onClick={selectAll}>
@@ -169,7 +176,10 @@ export function MediaCropDialog({
             aspect={aspect}
             zoom={zoom}
             crossOrigin="anonymous"
-            onImageLoad={(img) => setNatural({ width: img.naturalWidth, height: img.naturalHeight })}
+            onImageLoad={(img) => {
+              setNatural({ width: img.naturalWidth, height: img.naturalHeight });
+              if (output) setCrop(centerAspectCrop(img.naturalWidth, img.naturalHeight, aspect, widthPct));
+            }}
           />
         )}
 
@@ -206,7 +216,7 @@ export function MediaCropDialog({
             <div>
               <div className="text-muted-foreground">Output</div>
               <div className="font-semibold tabular-nums text-primary">
-                {cropPx.width ? `${cropPx.width} × ${cropPx.height}` : "—"}
+                {cropPx.width ? `${output?.width ?? cropPx.width} × ${output?.height ?? cropPx.height}` : "—"}
               </div>
             </div>
           </div>

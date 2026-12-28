@@ -34,6 +34,7 @@ import {
   Folder,
   Frame,
   GalleryHorizontal,
+  UserPlus,
   LogIn,
   Monitor,
   Search,
@@ -222,6 +223,23 @@ const menuItems: MenuItem[] = [
         permission: "home_screen_templates.view",
       },
     ],
+  },
+  {
+    // Ads in the mobile app's Home carousel (2026-12-28). The address says "banners": ad
+    // blockers stop addresses with "ad-" or "/ads" in them.
+    labelKey: "Ad Management",
+    href: "/admin/app-banners",
+    activeUnder: "/admin/app-banners",
+    icon: GalleryHorizontal,
+    permission: "app_banners.view",
+  },
+  {
+    // Event enquiries sent from the mobile app (2026-12-28).
+    labelKey: "Lead Management",
+    href: "/admin/leads",
+    activeUnder: "/admin/leads",
+    icon: UserPlus,
+    permission: "leads.view",
   },
   {
     // Home Screen Categories keep their own "Template" group, as before (2026-12-11).

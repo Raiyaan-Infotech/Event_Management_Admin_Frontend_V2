@@ -91,6 +91,10 @@ export default function Breadcrumb() {
     if (segment === "whatsapp" && segments[index - 1] === "providers") return "Meta WhatsApp";
     if (segment === "home-screen-templates") return "Home Screen Themes";
     if (segment === "app-studio") return "App Studio";
+    if (segment === "app-banners") return "Ad Management";
+    if (segment === "leads") return "Lead Management";
+    if (segment === "create" && segments[index - 1] === "app-banners") return "Create Ad";
+    if (segment === "edit" && segments[index - 1] === "app-banners") return "Edit Ad";
     // Theme action pages (/home-screen-templates/:id/...); the numeric id is already dropped.
     if (segment === "replace-screenshot") return "Replace Theme";
     if (segment === "set-default") return "Set as Default";

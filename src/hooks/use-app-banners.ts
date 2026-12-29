@@ -7,6 +7,9 @@ export type BannerType = 'text' | 'image';
 export type ButtonStyle = 'Primary' | 'Outline' | 'Ghost';
 export type ButtonLayout = 'left' | 'center' | 'right' | 'space-between' | 'stack';
 export type ContentAlign = 'left' | 'center' | 'right';
+/** How the ad comes in on the app's Home. */
+export type BannerTransition = 'slide' | 'fade' | 'zoom' | 'none';
+export const TRANSITIONS: readonly (readonly [BannerTransition, string])[] = [['slide', 'Slide'], ['fade', 'Fade'], ['zoom', 'Zoom'], ['none', 'None']];
 
 export interface BannerButton {
     enabled: boolean;
@@ -32,6 +35,7 @@ export interface BannerDesign {
     button_2_json: BannerButton | null;
     button_layout: ButtonLayout;
     content_alignment: ContentAlign;
+    transition: BannerTransition;
 }
 
 export interface AppBanner extends BannerDesign {

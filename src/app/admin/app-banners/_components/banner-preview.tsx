@@ -1,3 +1,6 @@
+'use client';
+
+import { useLayoutEffect, useRef } from 'react';
 import { ImageIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { BannerButton, BannerDesign } from '@/hooks/use-app-banners';
@@ -37,6 +40,12 @@ function PreviewButton({ button, color, stacked }: { button: BannerButton | null
  */
 export function BannerPreview({ banner, width = W, className }: { banner: BannerDesign; width?: number; className?: string }) {
     const words = banner.type === 'text';
+    // As the app's FittedBox: words that are too high for the banner are drawn smaller, never cut.
+    const text = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const el = text.current;
+        if (el) el.style.transform = `scale(${Math.min(1, (H - 24) / el.offsetHeight)})`;
+    });
     const stacked = banner.button_layout === 'stack';
     const align = banner.content_alignment;
     const hasButtons = !!(banner.button_1_json?.enabled || banner.button_2_json?.enabled);
@@ -56,10 +65,11 @@ export function BannerPreview({ banner, width = W, className }: { banner: Banner
                     <span className="absolute inset-0" style={{ backgroundColor: banner.overlay_color, opacity: banner.overlay_opacity / 100 }} />
                 ) : null}
                 {words ? (
-                    <div className="absolute inset-0 flex flex-col justify-center px-4 py-3" style={{ textAlign: align }}>
-                        <p className="line-clamp-2 break-words text-[18px] font-bold leading-[24px]" style={{ color: banner.title_color }}>{banner.title || 'Your title'}</p>
+                    <div className="absolute inset-0 flex items-center px-4 py-3">
+                    <div ref={text} className="w-full shrink-0" style={{ textAlign: align, transformOrigin: `${align} center` }}>
+                        <p className="line-clamp-2 break-words text-[18px] font-semibold leading-[24px]" style={{ color: banner.title_color }}>{banner.title || 'Your title'}</p>
                         {banner.description ? (
-                            <p className={cn('mt-1 break-words text-[12px] leading-[17px]', stacked && hasButtons ? 'line-clamp-1' : 'line-clamp-2')} style={{ color: banner.description_color }}>{banner.description}</p>
+                            <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-[12px] leading-[16px]" style={{ color: banner.description_color }}>{banner.description}</p>
                         ) : null}
                         {hasButtons ? (
                             <div
@@ -72,6 +82,7 @@ export function BannerPreview({ banner, width = W, className }: { banner: Banner
                                 <PreviewButton button={banner.button_2_json} color={banner.title_color} stacked={stacked} />
                             </div>
                         ) : null}
+                    </div>
                     </div>
                 ) : null}
             </div>

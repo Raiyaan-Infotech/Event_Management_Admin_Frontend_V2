@@ -66,7 +66,7 @@ export default function AdminLayout({
                 <AdminNavbar />
 
                 {/* Main Content Area */}
-                <main className="flex-1 overflow-y-auto overflow-x-hidden">
+                <main className="flex-1 overflow-y-auto overflow-x-hidden has-[[data-sticky-side]]:overflow-x-clip has-[[data-sticky-side]]:overflow-y-visible">
                   <div className="p-3 sm:p-4 md:p-5">
                     {children}
                   </div>

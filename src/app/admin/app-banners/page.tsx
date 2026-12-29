@@ -13,7 +13,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { usePermissionCheck } from '@/hooks';
-import { useAppBanners, useAppBannerStatus, useDeleteAppBanner, useReorderAppBanners, type AppBanner } from '@/hooks/use-app-banners';
+import { useAppBanners, useAppBannerStatus, useDeleteAppBanner, useReorderAppBanners, TRANSITIONS, type AppBanner } from '@/hooks/use-app-banners';
 import { BannerPreview } from './_components/banner-preview';
 
 const nameOf = (b: AppBanner) => (b.type === 'text' && b.title ? b.title : 'Image ad');
@@ -42,7 +42,7 @@ function Ads() {
         <>
             <PageHeader
                 title="Ad Management"
-                description="Ads on the Home page of the mobile app. They slide one after another, in the order below. With no active ad, the app shows its own banner."
+                description="Ads on the Home page of the mobile app. They change one after another, in the order below, each with its own transition. With no active ad, the app shows its own banner."
                 action={hasPermission('app_banners.create') ? (
                     <Button asChild><Link href="/admin/app-banners/create"><Plus className="mr-2 h-4 w-4" />Create Ad</Link></Button>
                 ) : undefined}
@@ -75,7 +75,7 @@ function Ads() {
                                     <div className="min-w-[160px] flex-1">
                                         <p className="line-clamp-2 break-words font-semibold">{nameOf(ad)}</p>
                                         <p className="mt-1 text-xs text-muted-foreground">
-                                            {ad.type === 'text' ? 'Text ad' : 'Image ad'} · Sort order {ad.sort_order}
+                                            {ad.type === 'text' ? 'Text ad' : 'Image ad'} · Sort order {ad.sort_order} · Transition: {TRANSITIONS.find(([v]) => v === ad.transition)?.[1] ?? 'Slide'}
                                             {pending || ad.has_pending_approval ? ' · Waiting for approval' : ''}
                                         </p>
                                     </div>

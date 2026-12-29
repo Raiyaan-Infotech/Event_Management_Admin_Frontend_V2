@@ -32,6 +32,7 @@ import {
   Palette,
   LayoutGrid,
   Award,
+  Flag,
   Folder,
   Frame,
   GalleryHorizontal,
@@ -233,6 +234,13 @@ const menuItems: MenuItem[] = [
     href: "/admin/leads",
     icon: UserPlus,
     permission: "leads.view",
+  },
+  {
+    // People reported by other participants in the mobile app (2026-12-29).
+    labelKey: "Participant Reports",
+    href: "/admin/participant-reports",
+    icon: Flag,
+    permission: "participant_reports.view",
   },
   {
     // Home Screen Categories keep their own "Template" group, as before (2026-12-11).

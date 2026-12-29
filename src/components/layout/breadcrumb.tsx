@@ -93,6 +93,7 @@ export default function Breadcrumb() {
     if (segment === "app-studio") return "App Studio";
     if (segment === "app-banners") return "Ad Management";
     if (segment === "leads") return "Lead Management";
+    if (segment === "participant-reports") return "Participant Reports";
     if (segment === "create" && segments[index - 1] === "app-banners") return "Create Ad";
     if (segment === "edit" && segments[index - 1] === "app-banners") return "Edit Ad";
     // Theme action pages (/home-screen-templates/:id/...); the numeric id is already dropped.

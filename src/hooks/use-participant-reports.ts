@@ -23,6 +23,8 @@ export interface ParticipantReport {
     reporter: { id: number | null; name: string };
     /** `name` is the name when reported, `name_now` and `photo_now` what the account shows today. */
     reported: { id: number; name: string; name_now: string | null; photo_now: string | null };
+    /** In this event now: `left` = no longer in it, `team` = the organizer or contact person. Neither can be blocked. */
+    participant: { state: 'in_event' | 'left' | 'team'; is_blocked: boolean; block_reason: string | null; block_note: string | null; blocked_at: string | null };
 }
 
 interface ReportList { rows: ParticipantReport[]; counts: Record<ReportStatus, number>; pagination: PageInfo }
@@ -42,6 +44,17 @@ export const useParticipantReports = (params: { status?: ReportStatus; reason?: 
     queryFn: async () => (await apiClient.get(PATH, { params })).data.data as ReportList,
     placeholderData: keepPreviousData,
 });
+
+/** Block or unblock the reported person in the report's event, not their account. */
+export function useReportBlock() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, ...body }: { id: number; is_blocked: boolean; block_reason?: string; block_note?: string }) => apiClient.patch(`${PATH}/${id}/block`, body),
+        onSuccess: (_data, { is_blocked }) => { toast.success(is_blocked ? 'Blocked in this event' : 'Unblocked in this event'); },
+        onError: (error) => { toast.error(contactError(error, 'The block could not be changed. Please try again.')); },
+        onSettled: () => queryClient.invalidateQueries({ queryKey: [...KEY, 'list'] }),
+    });
+}
 
 export function useReportStatus() {
     const queryClient = useQueryClient();

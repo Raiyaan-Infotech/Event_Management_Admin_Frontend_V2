@@ -61,6 +61,7 @@ import {
   CalendarDays,
   CalendarRange,
   Inbox,
+  Headset,
 } from "lucide-react";
 import {
   Sidebar,
@@ -88,6 +89,18 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePermissionCheck } from "@/hooks";
 import { PageLoader } from "@/components/common/page-loader";
 import { useUiBlocksData } from "@/hooks/useUiBlocks";
+import { useSupportUnread } from "@/hooks/use-organizer-support";
+
+/** Organizers who wait for an answer. */
+function SupportUnread() {
+  const { data: count } = useSupportUnread();
+  if (!count) return null;
+  return (
+    <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground ring-1 ring-primary-foreground/60">
+      {count > 99 ? "99+" : count}<span className="sr-only"> unread</span>
+    </span>
+  );
+}
 
 interface MenuItem {
   labelKey: string;
@@ -97,6 +110,8 @@ interface MenuItem {
   permission?: string;
   minLevel?: number;
   developerOnly?: boolean;
+  /** A live number after the label. Its own component, so a new number does not redraw the menu. */
+  Count?: React.ComponentType;
   pluginSlug?: string; // if set, item is hidden when plugin is inactive
   badge?: string;
   uiBlockKey?: string; // if set, item is hidden when this UI block is toggled off
@@ -241,6 +256,14 @@ const menuItems: MenuItem[] = [
     href: "/admin/participant-reports",
     icon: Flag,
     permission: "participant_reports.view",
+  },
+  {
+    // Chat with the organizers who use Event Studio (2026-12-30).
+    labelKey: "Organizer Support",
+    href: "/admin/organizer-support",
+    icon: Headset,
+    permission: "organizer_support.view",
+    Count: SupportUnread,
   },
   {
     // Home Screen Categories keep their own "Template" group, as before (2026-12-11).
@@ -788,6 +811,7 @@ export function AppSidebar() {
                         >
                           <item.icon className="h-4 w-4 shrink-0" />
                           <span className="truncate">{t(item.labelKey)}</span>
+                          {item.Count ? <item.Count /> : null}
                           {item.badge && (
                             <span className="ml-auto text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground whitespace-nowrap">
                               {item.badge}

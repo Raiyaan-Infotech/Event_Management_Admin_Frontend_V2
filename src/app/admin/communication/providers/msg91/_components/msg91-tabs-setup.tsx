@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Eye, EyeOff, Plus, Trash2, MessageSquare, ShieldCheck, Mail, Webhook } from 'lucide-react';
 import type {
-    DltSender, Msg91Api, Msg91Dlt, Msg91General, Msg91Otp, Msg91Sms,
+    DltSender, Msg91Api, Msg91Dlt, Msg91General, Msg91Otp, Msg91Sms, Msg91Whatsapp,
 } from '@/hooks/use-msg91-config';
 import {
     Check, Field, InfoNote, LANG_OPTIONS, NumberInput, Pill, Radio, Section, SelectInput, TextArea, TextInput,
@@ -349,6 +349,21 @@ export function OtpTab({ value, onChange, dlt }: TabProps<Msg91Otp> & { dlt: Msg
 const USE_LABEL: Record<DltSender['channel_use'], string> = { T: 'Transactional', P: 'Promotional', S: 'Service', O: 'OTP' };
 const USE_TONE = { T: 'blue', P: 'violet', S: 'amber', O: 'green' } as const;
 const blankSender = (): DltSender => ({ sender_id: '', channel_use: 'T', purpose: '', status: 'approved', approval_date: '' });
+
+/* ── WhatsApp invitations (2026-12-30) ───────────────────────────────────── */
+
+export function WhatsappTab({ value, onChange }: { value: Msg91Whatsapp; onChange: (v: Msg91Whatsapp) => void }) {
+    return (
+        <Section title="Send Invitation on WhatsApp" hint="Uses the approved MSG91 template event_invitation_v1. This is separate from WhatsApp OTP.">
+            <ToggleRow
+                checked={value.invitations_enabled}
+                onChange={(v) => onChange({ invitations_enabled: v })}
+                title="Allow WhatsApp invitations"
+                hint="On: every organizer can send WhatsApp invitations. Each message uses your MSG91 balance. Off: WhatsApp shows as Coming soon. A change can take up to a minute."
+            />
+        </Section>
+    );
+}
 
 export function DltTab({ value, onChange }: TabProps<Msg91Dlt>) {
     const set = <K extends keyof Msg91Dlt>(k: K, v: Msg91Dlt[K]) => onChange({ ...value, [k]: v });

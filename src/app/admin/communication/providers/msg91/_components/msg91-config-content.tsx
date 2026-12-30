@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import {
     ArrowLeft, Banknote, CheckCircle2, ChevronRight, CircleDashed, FileText, FlaskConical, KeyRound, Loader2, Mail,
-    MessageSquare, Radio as RadioIcon, RefreshCw, RotateCcw, Save, Settings, ShieldCheck, Webhook, XCircle, Zap, ExternalLink,
+    MessageCircle, MessageSquare, Radio as RadioIcon, RefreshCw, RotateCcw, Save, Settings, ShieldCheck, Webhook, XCircle, Zap, ExternalLink,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PageLoader } from '@/components/common/page-loader';
@@ -13,16 +13,17 @@ import {
     type Msg91Config, type Msg91Section,
 } from '@/hooks/use-msg91-config';
 import { Pill, SideCard, formatDateTime } from '../../_components/provider-ui';
-import { ApiTab, DltTab, GeneralTab, OtpTab, SmsTab } from './msg91-tabs-setup';
+import { ApiTab, DltTab, GeneralTab, OtpTab, SmsTab, WhatsappTab } from './msg91-tabs-setup';
 import { BalanceTab, EmailTab, TemplateMappingTab, TestTab, WebhookTab } from './msg91-tabs-delivery';
 
-type TabId = 'general' | 'api' | 'sms' | 'otp' | 'dlt' | 'templates' | 'email' | 'webhook' | 'balance' | 'test';
+type TabId = 'general' | 'api' | 'sms' | 'otp' | 'whatsapp' | 'dlt' | 'templates' | 'email' | 'webhook' | 'balance' | 'test';
 
 const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }>; section: Msg91Section | null; title: string; sub: string }[] = [
     { id: 'general', label: 'General Settings', icon: Settings, section: 'general', title: 'General Settings', sub: 'Basic configuration and provider preferences for MSG91.' },
     { id: 'api', label: 'API Configuration', icon: KeyRound, section: 'api', title: 'API Configuration', sub: 'MSG91 auth key and request settings.' },
     { id: 'sms', label: 'SMS Configuration', icon: MessageSquare, section: 'sms', title: 'SMS Configuration', sub: 'SMS routes, sender IDs, message handling and delivery preferences.' },
     { id: 'otp', label: 'OTP Configuration', icon: ShieldCheck, section: 'otp', title: 'OTP Configuration', sub: 'One-time password settings for login and verification.' },
+    { id: 'whatsapp', label: 'WhatsApp Invitations', icon: MessageCircle, section: 'whatsapp', title: 'WhatsApp Invitations', sub: 'Lets organizers send event invitations on WhatsApp from the client portal.' },
     { id: 'dlt', label: 'DLT Entity & Sender', icon: RadioIcon, section: 'dlt', title: 'DLT Entity & Sender Configuration', sub: 'Your Indian DLT registration and approved sender headers.' },
     { id: 'templates', label: 'DLT Template Mapping', icon: FileText, section: 'sms_templates', title: 'DLT Template Mapping', sub: 'Link each SMS to its MSG91 template and DLT-approved template (TRAI compliance).' },
     { id: 'email', label: 'Email Configuration', icon: Mail, section: 'email', title: 'Email Configuration', sub: 'Sender details, domain, tracking and MSG91 email templates.' },
@@ -31,10 +32,11 @@ const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: 
     { id: 'test', label: 'Test Connection', icon: FlaskConical, section: null, title: 'Test Connection', sub: 'Check that MSG91 accepts the saved auth key.' },
 ];
 
-type Drafts = { [K in Msg91Section]: Msg91Config[K] } & { is_active: boolean };
+type Drafts = { [K in Msg91Section]: NonNullable<Msg91Config[K]> } & { is_active: boolean };
 
 const draftsFrom = (c: Msg91Config): Drafts => ({
-    general: c.general, api: { ...c.api, auth_key: '' }, sms: c.sms, otp: c.otp, dlt: c.dlt,
+    general: c.general, api: { ...c.api, auth_key: '' }, sms: c.sms, otp: c.otp,
+    whatsapp: c.whatsapp ?? { invitations_enabled: false }, dlt: c.dlt,
     sms_templates: c.sms_templates, email: c.email, webhook: c.webhook, alerts: c.alerts, is_active: c.is_active,
 });
 
@@ -187,6 +189,7 @@ export function Msg91ConfigContent() {
                     {tab === 'api' && <ApiTab value={drafts.api} onChange={update('api')} />}
                     {tab === 'sms' && <SmsTab value={drafts.sms} onChange={update('sms')} dlt={drafts.dlt} />}
                     {tab === 'otp' && <OtpTab value={drafts.otp} onChange={update('otp')} dlt={drafts.dlt} />}
+                    {tab === 'whatsapp' && <WhatsappTab value={drafts.whatsapp} onChange={update('whatsapp')} />}
                     {tab === 'dlt' && <DltTab value={drafts.dlt} onChange={update('dlt')} />}
                     {tab === 'templates' && <TemplateMappingTab value={drafts.sms_templates} onChange={update('sms_templates')} dlt={drafts.dlt} />}
                     {tab === 'email' && <EmailTab value={drafts.email} onChange={update('email')} />}

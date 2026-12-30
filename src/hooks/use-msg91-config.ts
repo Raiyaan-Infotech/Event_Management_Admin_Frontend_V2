@@ -65,6 +65,8 @@ export interface Msg91Otp {
     wa_namespace: string;
     wa_copy_button: boolean;
 }
+/** Send Invitation > WhatsApp in the client portal. */
+export interface Msg91Whatsapp { invitations_enabled: boolean }
 export type ChannelUse = 'T' | 'P' | 'S' | 'O';
 export interface DltSender {
     sender_id: string;
@@ -144,6 +146,8 @@ export interface Msg91Config {
     api: Msg91Api;
     sms: Msg91Sms;
     otp: Msg91Otp;
+    /** Missing on a server from before 2026-12-30 = off. */
+    whatsapp?: Msg91Whatsapp;
     dlt: Msg91Dlt;
     sms_templates: { items: SmsTemplate[] };
     email: Msg91Email;
@@ -152,7 +156,7 @@ export interface Msg91Config {
     status: Msg91Status;
 }
 
-export type Msg91Section = 'general' | 'api' | 'sms' | 'otp' | 'dlt' | 'sms_templates' | 'email' | 'webhook' | 'alerts';
+export type Msg91Section = 'general' | 'api' | 'sms' | 'otp' | 'whatsapp' | 'dlt' | 'sms_templates' | 'email' | 'webhook' | 'alerts';
 
 const KEY = ['msg91-config'];
 const unwrap = (res: any): Msg91Config => res?.data?.data?.config;

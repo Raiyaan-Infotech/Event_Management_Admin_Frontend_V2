@@ -86,7 +86,7 @@ export default function OrganizerSupportContent() {
         <div className="space-y-4">
             <div className={cn(selected && "hidden lg:block")}>
                 <h1 className="text-2xl font-bold sm:text-3xl">Organizer Support</h1>
-                <p className="mt-1 text-muted-foreground">Chat with the organizers who use Event Studio. They see your replies as &ldquo;EventInvit Support&rdquo;.</p>
+                <p className="mt-1 text-muted-foreground">Chat with the organizers who use Event Studio. They see your replies as &ldquo;EventInvit Support Team&rdquo;.</p>
             </div>
 
             <div ref={boxRef} style={{ height }} className="min-h-[420px]">

@@ -3,6 +3,15 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("").toUpperCase() || "?";
 
+/** From the server: used the client portal or an app in the last 3 minutes. */
+export function OnlineLabel({ online }: { online: boolean }) {
+    return (
+        <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", online && "font-semibold text-emerald-700 dark:text-emerald-300")}>
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", online ? "bg-emerald-500" : "bg-muted-foreground/40")} aria-hidden /> {online ? "Online" : "Offline"}
+        </span>
+    );
+}
+
 export function OrganizerAvatar({ name, photo, className }: { name: string; photo: string | null; className?: string }) {
     return (
         <Avatar className={cn("bg-primary/10", className)}>

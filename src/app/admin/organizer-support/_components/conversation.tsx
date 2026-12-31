@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowLeft, Check, CheckCheck, ImagePlus, Send, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, Check, CheckCheck, CheckCircle2, ImagePlus, Send, X } from "lucide-react";
 import { cn, resolveMediaUrl } from "@/lib/utils";
 import { contactError } from "@/hooks/use-contacts";
 import { usePermissionCheck } from "@/hooks/use-permission";
@@ -10,7 +10,8 @@ import { useLeaveGuard } from "@/components/common/use-leave-guard";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, LoadError, LoadingLines } from "@/app/admin/contact/_components/ui";
-import { DayPill, dayStart, OrganizerAvatar, timeOf } from "./parts";
+import { EndChat } from "./end-chat";
+import { DayPill, dayStart, OnlineLabel, OrganizerAvatar, timeOf } from "./parts";
 
 const MAX_TEXT = 2000;
 /** The admin portal's host (Vercel) refuses a request over 4.5 MB. */
@@ -24,7 +25,7 @@ export function Conversation({ clientId, drafts, onBack }: { clientId: number; d
     const refreshCounts = useRefreshSupportCounts();
     const canReply = usePermissionCheck().hasPermission("organizer_support.edit");
     const messages = [...(query.data?.pages ?? [])].reverse().flatMap((p) => p.messages);
-    const organizer = query.data?.pages[0].organizer;
+    const { organizer, request } = query.data?.pages[0] ?? {};
     const oldest = messages[0]?.id;
     const newest = messages.at(-1);
 
@@ -64,12 +65,14 @@ export function Conversation({ clientId, drafts, onBack }: { clientId: number; d
                 <div className="min-w-0 flex-1">
                     <h2 className="truncate text-[15px] font-bold">{organizer.name}{organizer.company_name ? <span className="font-normal text-muted-foreground"> · {organizer.company_name}</span> : null}</h2>
                     <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                        {organizer.online === undefined ? null : <OnlineLabel online={organizer.online} />}
                         {organizer.email ? <span className="break-all">{organizer.email}</span> : null}
                         {organizer.mobile ? <span className="whitespace-nowrap">{organizer.mobile}</span> : null}
                         {organizer.email || organizer.mobile ? null : "No email or mobile number"}
                     </p>
                 </div>
                 {organizer.is_active ? null : <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">Inactive</span>}
+                {canReply && request?.status === "open" && messages.length ? <EndChat clientId={clientId} name={organizer.name} /> : null}
             </header>
 
             {/* Loaded before, but the server cannot be reached now. */}
@@ -89,6 +92,13 @@ export function Conversation({ clientId, drafts, onBack }: { clientId: number; d
                     </Fragment>
                 ))}
             </div>
+
+            {request?.ended ? (
+                <p role="status" className="flex items-center gap-2 border-t border-border bg-muted/50 px-4 py-2.5 text-[13px]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden />
+                    <span>Resolved. {request.ended.by === "team" ? "The team" : organizer.name} ended this chat. A new message opens it again.</span>
+                </p>
+            ) : null}
 
             {canReply
                 ? <Composer clientId={clientId} name={organizer.name} drafts={drafts} />

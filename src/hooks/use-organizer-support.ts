@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import type { PageInfo } from '@/hooks/use-contacts';
 
@@ -18,6 +18,9 @@ export interface SupportRow extends SupportOrganizer {
     last_message_at: string | null;
     last_message_mine: boolean;
     unread: number;
+    /** Used the portal or an app in the last 3 minutes. */
+    online?: boolean;
+    status?: 'open' | 'resolved';
 }
 
 export interface SupportMessage {
@@ -33,7 +36,13 @@ export interface SupportMessage {
 }
 
 interface SupportList { organizers: SupportRow[]; unread_total: number; pagination: PageInfo }
-interface SupportPage { organizer: SupportOrganizer; messages: SupportMessage[]; has_more: boolean }
+interface SupportPage {
+    organizer: SupportOrganizer & { online?: boolean; last_seen_at?: string | null };
+    messages: SupportMessage[];
+    has_more: boolean;
+    /** `ended` is null while the conversation is open. A new message opens it again. */
+    request?: { status: 'open' | 'resolved'; ended: { ended_at: string; by: 'organizer' | 'team' } | null };
+}
 
 const PATH = '/organizer-support';
 const KEY = ['organizer-support'];
@@ -74,6 +83,22 @@ export function useRefreshSupportCounts() {
         queryClient.invalidateQueries({ queryKey: [...KEY, 'unread'] });
     };
 }
+
+/** Marks the organizer's request as resolved. Awaited, so the chat shows it when the popup closes. */
+export function useEndSupportChat(clientId: number) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (): Promise<void> => { await apiClient.post(`${PATH}/${clientId}/end`); },
+        onSuccess: () => Promise.all([
+            queryClient.invalidateQueries({ queryKey: [...KEY, 'messages', clientId] }),
+            queryClient.invalidateQueries({ queryKey: [...KEY, 'list'] }),
+        ]),
+    });
+}
+
+/** Asks the server itself: a browser can say "offline" when it is not. */
+export const checkConnection = () => apiClient.get(`${PATH}/unread`).then(() => true, (e) => !!e?.response)
+    .then((answered) => { if (answered) onlineManager.setOnline(true); });
 
 export function useSendSupportMessage(clientId: number) {
     const queryClient = useQueryClient();

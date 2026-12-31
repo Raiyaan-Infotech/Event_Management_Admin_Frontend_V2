@@ -111,7 +111,7 @@ function ReportPopup({ report, tz, canEdit, onBlock, onClose }: { report: Partic
             <Row label="Note"><span className={cn("whitespace-pre-wrap", !report.note && "font-normal text-muted-foreground")}>{report.note ?? "No note"}</span></Row>
             <Row label="Event">{report.event.name ?? "—"}</Row>
             <Row label="In this event">
-                {participant.state === "team" ? "Organizer or contact person. The organizer does not see this report."
+                {participant.state === "team" ? "Event owner or organizer. The event owner does not see this report."
                     : participant.state === "left" ? "No longer in the event"
                         : participant.is_blocked ? <>Blocked{participant.blocked_at ? ` on ${fmtDateTime(participant.blocked_at, tz)}` : ""}<span className="block font-normal text-muted-foreground">{[participant.block_reason, participant.block_note].filter(Boolean).join(". ")}</span></>
                             : "Participant"}

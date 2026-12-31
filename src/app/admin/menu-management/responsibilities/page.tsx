@@ -50,7 +50,7 @@ export default function ResponsibilitiesPage() {
         <TaxonomyManager<GuestOption>
             entityLabel="Responsibility"
             entityPlural="Responsibilities"
-            description="What the event's Contact Person handles, shown on the Contact Person profile in the app. Each responsibility belongs to an event category; leave the category empty to make it part of the fallback list."
+            description="What the event's organizer handles, shown on the Contact Organizer page in the app. Each responsibility belongs to an event category; leave the category empty to make it part of the fallback list."
             nameLabel="Label Name"
             namePlaceholder="e.g. Guest Help Desk"
             iconLabel="Icon"
